@@ -1,0 +1,138 @@
+@startuml
+title PayLink - Payment Lifecycle State Machine Diagram
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam state {
+    BackgroundColor #F8F9FA
+    BorderColor #34495E
+    ArrowColor #34495E
+    FontColor #2C3E50
+    AttributeFontColor #34495E
+}
+skinparam defaultFontName Arial
+skinparam linetype ortho
+
+hide empty description
+
+' =====================================================
+' INITIAL STATE
+' =====================================================
+
+[*] --> Initiated
+
+' =====================================================
+' INITIATED
+' =====================================================
+
+state Initiated
+
+Initiated --> FundsHeld : Fraud checks pass\nand wallet has sufficient funds
+
+Initiated --> Rejected : Fraud check fails\nor insufficient wallet funds
+
+' =====================================================
+' FUNDS HELD
+' =====================================================
+
+state FundsHeld
+
+FundsHeld --> SentToBiller : Payment request sent to biller
+
+' =====================================================
+' SENT TO BILLER
+' =====================================================
+
+state SentToBiller
+
+SentToBiller --> Completed : Biller confirms payment
+
+SentToBiller --> Failed : Biller refuses payment
+
+SentToBiller --> Unknown : No response within 10 seconds
+
+' =====================================================
+' UNKNOWN
+' =====================================================
+
+state Unknown
+
+Unknown --> Completed : Biller confirms through\ncallback, retry or settlement file
+
+Unknown --> Failed : Biller refuses or reconciliation\nconfirms no payment
+
+note right of Unknown
+    Important:
+    - Wallet funds remain held.
+    - No automatic refund is allowed.
+    - Wait for a confirmed biller outcome.
+
+    Unknown is not a successful
+    or failed payment outcome.
+end note
+
+' =====================================================
+' FAILED
+' =====================================================
+
+state Failed
+
+Failed --> Refunded : Wallet hold successfully released
+
+' =====================================================
+' FINAL STATES
+' =====================================================
+
+state Completed
+state Rejected
+state Refunded
+
+Completed --> [*]
+Rejected --> [*]
+Refunded --> [*]
+
+' =====================================================
+' BUSINESS RULES
+' =====================================================
+
+note bottom of Initiated
+    Payment starts in Initiated.
+
+    Fraud checks and wallet funds
+    must be validated before
+    placing the wallet hold.
+end note
+
+note bottom of FundsHeld
+    Wallet funds are reserved.
+
+    The payment cannot proceed
+    to the biller until the hold
+    has been successfully placed.
+end note
+
+note bottom of Failed
+    Failed payments can transition
+    to Refunded only after their
+    associated wallet hold is released.
+end note
+
+note bottom of Completed
+    Completed is a final state.
+
+    No outgoing transitions are allowed.
+end note
+
+note bottom of Rejected
+    Rejected is a final state.
+
+    No outgoing transitions are allowed.
+end note
+
+note bottom of Refunded
+    Refunded is a final state.
+
+    No outgoing transitions are allowed.
+end note
+
+@enduml
