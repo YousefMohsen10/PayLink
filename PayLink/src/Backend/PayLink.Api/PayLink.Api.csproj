@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Modules/AccountsWallet/PayLink.Modules.AccountsWallet.Application/PayLink.Modules.AccountsWallet.Application.csproj" />
+    <ProjectReference Include="../Modules/AccountsWallet/PayLink.Modules.AccountsWallet.Infrastructure/PayLink.Modules.AccountsWallet.Infrastructure.csproj" />
+    <ProjectReference Include="../Modules/BillerCatalog/PayLink.Modules.BillerCatalog.Application/PayLink.Modules.BillerCatalog.Application.csproj" />
+    <ProjectReference Include="../Modules/BillerCatalog/PayLink.Modules.BillerCatalog.Infrastructure/PayLink.Modules.BillerCatalog.Infrastructure.csproj" />
+    <ProjectReference Include="../Modules/PaymentProcessing/PayLink.Modules.PaymentProcessing.Application/PayLink.Modules.PaymentProcessing.Application.csproj" />
+    <ProjectReference Include="../Modules/PaymentProcessing/PayLink.Modules.PaymentProcessing.Infrastructure/PayLink.Modules.PaymentProcessing.Infrastructure.csproj" />
+    <ProjectReference Include="../Modules/BillerIntegration/PayLink.Modules.BillerIntegration.Application/PayLink.Modules.BillerIntegration.Application.csproj" />
+    <ProjectReference Include="../Modules/BillerIntegration/PayLink.Modules.BillerIntegration.Infrastructure/PayLink.Modules.BillerIntegration.Infrastructure.csproj" />
+    <ProjectReference Include="../Modules/FeesCommissions/PayLink.Modules.FeesCommissions.Application/PayLink.Modules.FeesCommissions.Application.csproj" />
+    <ProjectReference Include="../Modules/FeesCommissions/PayLink.Modules.FeesCommissions.Infrastructure/PayLink.Modules.FeesCommissions.Infrastructure.csproj" />
+    <ProjectReference Include="../Modules/Notifications/PayLink.Modules.Notifications.Application/PayLink.Modules.Notifications.Application.csproj" />
+    <ProjectReference Include="../Modules/Notifications/PayLink.Modules.Notifications.Infrastructure/PayLink.Modules.Notifications.Infrastructure.csproj" />
+    <ProjectReference Include="../Modules/FraudChecks/PayLink.Modules.FraudChecks.Application/PayLink.Modules.FraudChecks.Application.csproj" />
+    <ProjectReference Include="../Modules/FraudChecks/PayLink.Modules.FraudChecks.Infrastructure/PayLink.Modules.FraudChecks.Infrastructure.csproj" />
+    <ProjectReference Include="../Modules/Reconciliation/PayLink.Modules.Reconciliation.Application/PayLink.Modules.Reconciliation.Application.csproj" />
+    <ProjectReference Include="../Modules/Reconciliation/PayLink.Modules.Reconciliation.Infrastructure/PayLink.Modules.Reconciliation.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+</Project>
