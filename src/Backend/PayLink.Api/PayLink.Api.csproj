@@ -19,7 +19,4 @@
     <ProjectReference Include="../Modules/Reconciliation/PayLink.Modules.Reconciliation.Application/PayLink.Modules.Reconciliation.Application.csproj" />
     <ProjectReference Include="../Modules/Reconciliation/PayLink.Modules.Reconciliation.Infrastructure/PayLink.Modules.Reconciliation.Infrastructure.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-  </ItemGroup>
 </Project>
