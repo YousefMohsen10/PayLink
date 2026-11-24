@@ -1,0 +1,324 @@
+@startuml
+title PayLink - Modular Monolith Component Diagram
+
+left to right direction
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam shadowing false
+
+skinparam component {
+    BackgroundColor #FFFFFF
+    BorderColor #455A64
+    FontColor #263238
+}
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #78909C
+    FontColor #263238
+}
+
+skinparam interface {
+    BackgroundColor #FFF8E1
+    BorderColor #B28704
+}
+
+' =========================================================
+' CLIENT
+' =========================================================
+
+package "Client Layer" {
+    component "React Frontend" as React
+}
+
+' =========================================================
+' INITIAL MODULAR MONOLITH DEPLOYMENT
+' =========================================================
+
+node "PayLink - Single Modular Monolith Deployment" as Monolith {
+
+    component "ASP.NET Core API Host" as API {
+        component "REST Controllers\nAuthentication / Authorization" as Controllers
+        component "Middleware\nValidation / Exception Handling" as Middleware
+        component "Dependency Injection\nComposition Root" as CompositionRoot
+    }
+
+    package "Accounts and Wallet Module" as Accounts {
+        component "Domain" as AccDomain
+        component "Application" as AccApp
+        component "Infrastructure" as AccInfra
+
+        interface "IWalletOperations" as IWallet
+        interface "IAccountQueries" as IAccountQueries
+        interface "ILedgerOperations" as ILedger
+    }
+
+    package "Biller Catalog Module" as Catalog {
+        component "Domain" as CatDomain
+        component "Application" as CatApp
+        component "Infrastructure" as CatInfra
+
+        interface "IBillerCatalog" as IBillerCatalog
+        interface "IBillerServiceQueries" as IServiceQueries
+    }
+
+    package "Payment Processing Module" as Payments {
+        component "Domain" as PayDomain
+        component "Application" as PayApp
+        component "Infrastructure" as PayInfra
+
+        interface "IPaymentOperations" as IPayment
+        interface "IPaymentQueries" as IPaymentQueries
+    }
+
+    package "Biller Integration Module" as Integration {
+        component "Domain" as IntDomain
+        component "Application" as IntApp
+        component "Infrastructure" as IntInfra
+
+        interface "IBillerGateway" as IBillerGateway
+        interface "IBillerCallbackHandler" as ICallbackHandler
+
+        component "ElectroCo Adapter\nREST / JSON" as ElectroAdapter
+        component "AquaCo Adapter\nSOAP / XML" as AquaAdapter
+        component "TopUpNet Adapter\nREST / JSON" as TopUpAdapter
+    }
+
+    package "Fees and Commissions Module" as Fees {
+        component "Domain" as FeeDomain
+        component "Application" as FeeApp
+        component "Infrastructure" as FeeInfra
+
+        interface "IFeeCalculator" as IFeeCalculator
+        interface "ICommissionCalculator" as ICommissionCalculator
+    }
+
+    package "Fraud Checks Module" as Fraud {
+        component "Domain" as FraudDomain
+        component "Application" as FraudApp
+        component "Infrastructure" as FraudInfra
+
+        interface "IFraudAssessment" as IFraudAssessment
+    }
+
+    package "Notifications Module" as Notifications {
+        component "Domain" as NotifDomain
+        component "Application" as NotifApp
+        component "Infrastructure" as NotifInfra
+
+        interface "INotificationSender" as INotificationSender
+        component "Notification Dispatcher" as Dispatcher
+    }
+
+    package "Reconciliation Module" as Reconciliation {
+        component "Domain" as ReconDomain
+        component "Application" as ReconApp
+        component "Infrastructure" as ReconInfra
+
+        interface "ISettlementProcessor" as ISettlementProcessor
+        component "Settlement File Importer" as SettlementImporter
+    }
+
+    database "Relational Database\n(SQL Server)" as Database
+
+    ' =====================================================
+    ' LAYER DEPENDENCIES WITHIN MODULES
+    ' =====================================================
+
+    AccApp ..> AccDomain : uses
+    AccInfra ..> AccApp : implements ports
+    AccInfra ..> AccDomain : persists
+
+    CatApp ..> CatDomain : uses
+    CatInfra ..> CatApp : implements ports
+    CatInfra ..> CatDomain : persists
+
+    PayApp ..> PayDomain : uses
+    PayInfra ..> PayApp : implements ports
+    PayInfra ..> PayDomain : persists
+
+    IntApp ..> IntDomain : uses
+    IntInfra ..> IntApp : implements ports
+    IntInfra ..> IntDomain : supports
+
+    FeeApp ..> FeeDomain : uses
+    FeeInfra ..> FeeApp : implements ports
+    FeeInfra ..> FeeDomain : persists
+
+    FraudApp ..> FraudDomain : uses
+    FraudInfra ..> FraudApp : implements ports
+    FraudInfra ..> FraudDomain : persists
+
+    NotifApp ..> NotifDomain : uses
+    NotifInfra ..> NotifApp : implements ports
+    NotifInfra ..> NotifDomain : persists
+
+    ReconApp ..> ReconDomain : uses
+    ReconInfra ..> ReconApp : implements ports
+    ReconInfra ..> ReconDomain : persists
+
+    ' =====================================================
+    ' PUBLIC MODULE CONTRACTS
+    ' =====================================================
+
+    AccApp - IWallet
+    AccApp - IAccountQueries
+    AccApp - ILedger
+
+    CatApp - IBillerCatalog
+    CatApp - IServiceQueries
+
+    PayApp - IPayment
+    PayApp - IPaymentQueries
+
+    IntApp - IBillerGateway
+    IntApp - ICallbackHandler
+
+    FeeApp - IFeeCalculator
+    FeeApp - ICommissionCalculator
+
+    FraudApp - IFraudAssessment
+
+    NotifApp - INotificationSender
+
+    ReconApp - ISettlementProcessor
+
+    ' =====================================================
+    ' MODULE-TO-MODULE DEPENDENCIES
+    ' =====================================================
+
+    PayApp ..> IWallet : wallet operations
+    PayApp ..> ILedger : ledger operations
+    PayApp ..> IBillerCatalog : validate service
+    PayApp ..> IFeeCalculator : calculate fees
+    PayApp ..> ICommissionCalculator : calculate commission
+    PayApp ..> IFraudAssessment : assess payment risk
+    PayApp ..> IBillerGateway : submit bill payment
+
+    IntApp ..> ICallbackHandler : process callbacks
+    ICallbackHandler ..> IPayment : payment status update
+
+    ReconApp ..> IPaymentQueries : match settlement records
+    ReconApp ..> ILedger : verify financial movements
+
+    Dispatcher ..> INotificationSender : deliver notifications
+
+    ' =====================================================
+    ' API HOST ROUTING
+    ' =====================================================
+
+    React --> Controllers : HTTPS / REST / JSON
+    Controllers --> Middleware
+    Middleware --> CompositionRoot
+
+    Controllers ..> IPayment : payment endpoints
+    Controllers ..> IPaymentQueries : payment queries
+    Controllers ..> IWallet : wallet endpoints
+    Controllers ..> IAccountQueries : account queries
+    Controllers ..> IBillerCatalog : catalog endpoints
+    Controllers ..> ICallbackHandler : TopUpNet callback endpoint
+
+    ' =====================================================
+    ' INFRASTRUCTURE TO DATABASE
+    ' =====================================================
+
+    AccInfra --> Database : Accounts / Wallets / Ledger
+    CatInfra --> Database : Billers / Services
+    PayInfra --> Database : Payments / Idempotency
+    FeeInfra --> Database : Fees / Commissions
+    FraudInfra --> Database : Fraud rules / decisions
+    NotifInfra --> Database : Notifications / Attempts
+    ReconInfra --> Database : Settlement / Reports
+    IntInfra --> Database : Integration state\n(if persisted)
+
+    ' =====================================================
+    ' EXTERNAL BILLER ADAPTERS
+    ' =====================================================
+
+    ElectroAdapter --> IBillerGateway
+    AquaAdapter --> IBillerGateway
+    TopUpAdapter --> IBillerGateway
+
+    ElectroAdapter ..> IntInfra
+    AquaAdapter ..> IntInfra
+    TopUpAdapter ..> IntInfra
+}
+
+' =========================================================
+' EXTERNAL SYSTEMS
+' =========================================================
+
+cloud "External Biller Systems" as ExternalBillers {
+    component "ElectroCo\nREST API" as ElectroCo
+    component "AquaCo\nSOAP API" as AquaCo
+    component "TopUpNet\nREST API" as TopUpNet
+}
+
+component "SMS / Push Provider" as SmsPush
+
+ElectroAdapter --> ElectroCo : HTTPS / JSON
+AquaAdapter --> AquaCo : HTTP / SOAP XML
+TopUpAdapter --> TopUpNet : HTTPS / JSON
+
+TopUpNet --> ICallbackHandler : asynchronous callback\nHTTPS / JSON
+
+Dispatcher --> SmsPush : SMS / Push API
+
+' =========================================================
+' PHASE 2 - FUTURE EVENT-DRIVEN EVOLUTION
+' =========================================================
+
+package "Phase 2 - Future Evolution (Not Deployed Initially)" as Phase2 #FFF8E1 {
+    queue "Message Broker" as Broker
+    component "Event Consumer" as NotificationConsumer
+    component "Event Consumer" as ReconciliationConsumer
+
+    NotificationConsumer ..> Broker : consumes events
+    ReconciliationConsumer ..> Broker : consumes events
+}
+
+PayApp ..> Broker : publishes payment events\n<<Phase 2>>
+Broker ..> NotificationConsumer : PaymentCompleted /\nPaymentFailed
+Broker ..> ReconciliationConsumer : PaymentCompleted /\nPaymentFailed
+
+NotificationConsumer ..> NotifApp : invokes application use cases
+ReconciliationConsumer ..> ReconApp : invokes application use cases
+
+note right of Monolith
+    INITIAL DEPLOYMENT
+
+    All modules run inside one ASP.NET Core
+    application and one deployment unit.
+
+    Modules are logical boundaries, not
+    independently deployed services.
+
+    Each module owns its domain and
+    infrastructure concerns.
+
+    Cross-module communication uses
+    public application contracts.
+end note
+
+note bottom of Phase2
+    PHASE 2 ONLY
+
+    Notifications and Reconciliation may
+    consume events through a message broker.
+
+    This does not imply that the initial
+    deployment uses a broker or that the
+    modules become independent microservices.
+end note
+
+legend bottom
+    |= Relationship |= Meaning |
+    | --> | Runtime communication / integration |
+    | ..> | Dependency / contract usage |
+    | Interface | Public module contract |
+    | Package | Logical module boundary |
+    | Node | Deployment boundary |
+endlegend
+
+@enduml

@@ -1,0 +1,520 @@
+@startuml
+title PayLink - Comprehensive Entity Relationship Diagram
+
+hide circle
+skinparam linetype ortho
+skinparam entity {
+    BackgroundColor White
+    BorderColor #455A64
+    FontColor #263238
+}
+
+' =========================================================
+' ACCOUNTS AND WALLET MODULE
+' =========================================================
+
+entity "Users" as Users {
+    * UserId : BIGINT <<PK>>
+    --
+    * UserName : NVARCHAR(100) <<UQ>>
+    * Email : NVARCHAR(256) <<UQ>>
+    PhoneNumber : NVARCHAR(20) <<UQ>>
+    * PasswordHash : NVARCHAR(500)
+    * IsActive : BIT
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+}
+
+entity "Customers" as Customers {
+    * CustomerId : BIGINT <<PK, FK>>
+    --
+    * FirstName : NVARCHAR(100)
+    * LastName : NVARCHAR(100)
+    NationalId : NVARCHAR(50) <<UQ>>
+    * VerificationLevel : NVARCHAR(30)
+    DateOfBirth : DATE
+}
+
+entity "Agents" as Agents {
+    * AgentId : BIGINT <<PK, FK>>
+    --
+    * AgentCode : NVARCHAR(50) <<UQ>>
+    * BusinessName : NVARCHAR(200)
+    CommissionEligible : BIT
+    * CreatedAt : DATETIME2
+}
+
+entity "Wallets" as Wallets {
+    * WalletId : BIGINT <<PK>>
+    --
+    * UserId : BIGINT <<FK, UQ>>
+    * CurrencyCode : CHAR(3)
+    * AvailableBalance : DECIMAL(19,4)
+    * HeldBalance : DECIMAL(19,4)
+    * Status : NVARCHAR(30)
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+}
+
+entity "LedgerEntries" as LedgerEntries {
+    * LedgerEntryId : BIGINT <<PK>>
+    --
+    * WalletId : BIGINT <<FK>>
+    PaymentId : BIGINT <<FK>>
+    WalletHoldId : BIGINT <<FK>>
+    * EntryType : NVARCHAR(40)
+    * Direction : NVARCHAR(10)
+    * Amount : DECIMAL(19,4)
+    * CurrencyCode : CHAR(3)
+    * Reference : NVARCHAR(100) <<UQ>>
+    * Description : NVARCHAR(500)
+    * CreatedAt : DATETIME2
+}
+
+entity "WalletHolds" as WalletHolds {
+    * WalletHoldId : BIGINT <<PK>>
+    --
+    * WalletId : BIGINT <<FK>>
+    * PaymentId : BIGINT <<FK>>
+    * Amount : DECIMAL(19,4)
+    * CurrencyCode : CHAR(3)
+    * Status : NVARCHAR(30)
+    * CreatedAt : DATETIME2
+    ExpiresAt : DATETIME2
+    ReleasedAt : DATETIME2
+    CapturedAt : DATETIME2
+}
+
+' =========================================================
+' BILLER CATALOG MODULE
+' =========================================================
+
+entity "Billers" as Billers {
+    * BillerId : BIGINT <<PK>>
+    --
+    * BillerCode : NVARCHAR(50) <<UQ>>
+    * Name : NVARCHAR(200)
+    * IntegrationType : NVARCHAR(30)
+    * Status : NVARCHAR(30)
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+}
+
+entity "BillerServices" as BillerServices {
+    * BillerServiceId : BIGINT <<PK>>
+    --
+    * BillerId : BIGINT <<FK>>
+    * ServiceCode : NVARCHAR(50)
+    * Name : NVARCHAR(200)
+    Description : NVARCHAR(500)
+    * IsActive : BIT
+    * CreatedAt : DATETIME2
+}
+
+entity "BillerRequiredFields" as BillerRequiredFields {
+    * BillerRequiredFieldId : BIGINT <<PK>>
+    --
+    * BillerServiceId : BIGINT <<FK>>
+    * FieldCode : NVARCHAR(100)
+    * DisplayName : NVARCHAR(150)
+    * DataType : NVARCHAR(30)
+    * IsRequired : BIT
+    ValidationRule : NVARCHAR(500)
+    DisplayOrder : INT
+}
+
+' =========================================================
+' PAYMENT PROCESSING MODULE
+' =========================================================
+
+entity "Payments" as Payments {
+    * PaymentId : BIGINT <<PK>>
+    --
+    * CustomerId : BIGINT <<FK>>
+    * BillerServiceId : BIGINT <<FK>>
+    AgentId : BIGINT <<FK>>
+    FeeRuleId : BIGINT <<FK>>
+    PromotionId : BIGINT <<FK>>
+    * PaymentReference : NVARCHAR(100) <<UQ>>
+    BillerTransactionReference : NVARCHAR(150)
+    * Amount : DECIMAL(19,4)
+    * FeeAmount : DECIMAL(19,4)
+    * DiscountAmount : DECIMAL(19,4)
+    * TotalAmount : DECIMAL(19,4)
+    * CurrencyCode : CHAR(3)
+    * Status : NVARCHAR(30)
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+    CompletedAt : DATETIME2
+}
+
+entity "IdempotencyRecords" as IdempotencyRecords {
+    * IdempotencyRecordId : BIGINT <<PK>>
+    --
+    * UserId : BIGINT <<FK>>
+    * Operation : NVARCHAR(100)
+    * IdempotencyKey : NVARCHAR(200)
+    PaymentId : BIGINT <<FK, UQ>>
+    * RequestHash : NVARCHAR(128)
+    ResponseStatusCode : INT
+    ResponseBody : NVARCHAR(MAX)
+    * CreatedAt : DATETIME2
+    ExpiresAt : DATETIME2
+}
+
+' =========================================================
+' FEES AND COMMISSIONS MODULE
+' =========================================================
+
+entity "FeeRules" as FeeRules {
+    * FeeRuleId : BIGINT <<PK>>
+    --
+    BillerServiceId : BIGINT <<FK>>
+    * Name : NVARCHAR(150)
+    * FeeType : NVARCHAR(30)
+    * FixedAmount : DECIMAL(19,4)
+    * PercentageRate : DECIMAL(9,6)
+    * MinimumFee : DECIMAL(19,4)
+    * MaximumFee : DECIMAL(19,4)
+    * IsActive : BIT
+    * EffectiveFrom : DATETIME2
+    EffectiveTo : DATETIME2
+}
+
+entity "Promotions" as Promotions {
+    * PromotionId : BIGINT <<PK>>
+    --
+    * PromotionCode : NVARCHAR(50) <<UQ>>
+    * Name : NVARCHAR(150)
+    * DiscountType : NVARCHAR(30)
+    * DiscountValue : DECIMAL(19,4)
+    * MaximumDiscount : DECIMAL(19,4)
+    * StartsAt : DATETIME2
+    * EndsAt : DATETIME2
+    * IsActive : BIT
+}
+
+entity "Commissions" as Commissions {
+    * CommissionId : BIGINT <<PK>>
+    --
+    * PaymentId : BIGINT <<FK>>
+    * AgentId : BIGINT <<FK>>
+    LedgerEntryId : BIGINT <<FK, UQ>>
+    * Amount : DECIMAL(19,4)
+    * CurrencyCode : CHAR(3)
+    * Status : NVARCHAR(30)
+    * CreatedAt : DATETIME2
+    PaidAt : DATETIME2
+}
+
+' =========================================================
+' NOTIFICATIONS MODULE
+' =========================================================
+
+entity "Notifications" as Notifications {
+    * NotificationId : BIGINT <<PK>>
+    --
+    * UserId : BIGINT <<FK>>
+    PaymentId : BIGINT <<FK>>
+    * NotificationType : NVARCHAR(50)
+    * Channel : NVARCHAR(30)
+    * Subject : NVARCHAR(200)
+    * Message : NVARCHAR(2000)
+    * Status : NVARCHAR(30)
+    * CreatedAt : DATETIME2
+    SentAt : DATETIME2
+}
+
+entity "NotificationAttempts" as NotificationAttempts {
+    * NotificationAttemptId : BIGINT <<PK>>
+    --
+    * NotificationId : BIGINT <<FK>>
+    * AttemptNumber : INT
+    * Status : NVARCHAR(30)
+    ProviderReference : NVARCHAR(150)
+    ErrorMessage : NVARCHAR(1000)
+    * AttemptedAt : DATETIME2
+    NextRetryAt : DATETIME2
+}
+
+' =========================================================
+' RECONCILIATION MODULE
+' =========================================================
+
+entity "SettlementFiles" as SettlementFiles {
+    * SettlementFileId : BIGINT <<PK>>
+    --
+    * BillerId : BIGINT <<FK>>
+    * FileName : NVARCHAR(255)
+    * FileHash : NVARCHAR(128)
+    * FileDate : DATE
+    * Status : NVARCHAR(30)
+    * ImportedAt : DATETIME2
+    ProcessedAt : DATETIME2
+}
+
+entity "SettlementRecords" as SettlementRecords {
+    * SettlementRecordId : BIGINT <<PK>>
+    --
+    * SettlementFileId : BIGINT <<FK>>
+    PaymentId : BIGINT <<FK>>
+    * ExternalTransactionReference : NVARCHAR(150)
+    * TransactionDate : DATETIME2
+    * Amount : DECIMAL(19,4)
+    * CurrencyCode : CHAR(3)
+    * RecordStatus : NVARCHAR(30)
+    MatchStatus : NVARCHAR(30)
+    DiscrepancyAmount : DECIMAL(19,4)
+}
+
+entity "ReconciliationReports" as ReconciliationReports {
+    * ReconciliationReportId : BIGINT <<PK>>
+    --
+    * SettlementFileId : BIGINT <<FK>>
+    * ReportDate : DATE
+    * TotalRecords : INT
+    * MatchedRecords : INT
+    * UnmatchedRecords : INT
+    * DiscrepancyRecords : INT
+    * TotalSettlementAmount : DECIMAL(19,4)
+    * TotalDiscrepancyAmount : DECIMAL(19,4)
+    * Status : NVARCHAR(30)
+    * GeneratedAt : DATETIME2
+}
+
+' =========================================================
+' AUDIT
+' =========================================================
+
+entity "AuditLogs" as AuditLogs {
+    * AuditLogId : BIGINT <<PK>>
+    --
+    ActorUserId : BIGINT <<FK>>
+    * ActorType : NVARCHAR(30)
+    * ActorIdentifier : NVARCHAR(150)
+    * Action : NVARCHAR(150)
+    * EntityName : NVARCHAR(100)
+    EntityId : NVARCHAR(100)
+    OldValues : NVARCHAR(MAX)
+    NewValues : NVARCHAR(MAX)
+    IpAddress : NVARCHAR(45)
+    * OccurredAt : DATETIME2
+}
+
+' =========================================================
+' RELATIONSHIPS - ACCOUNTS AND WALLET
+' =========================================================
+
+Users ||--o| Customers : "is customer"
+Users ||--o| Agents : "is agent"
+Users ||--o| Wallets : "owns"
+
+Wallets ||--o{ LedgerEntries : "records"
+Wallets ||--o{ WalletHolds : "has holds"
+WalletHolds ||--o{ LedgerEntries : "related entries"
+
+' =========================================================
+' RELATIONSHIPS - BILLER CATALOG
+' =========================================================
+
+Billers ||--o{ BillerServices : "offers"
+BillerServices ||--o{ BillerRequiredFields : "defines"
+
+' =========================================================
+' RELATIONSHIPS - PAYMENT PROCESSING
+' =========================================================
+
+Customers ||--o{ Payments : "makes"
+BillerServices ||--o{ Payments : "used by"
+Agents o|--o{ Payments : "originates"
+Payments ||--o{ LedgerEntries : "records movements"
+Payments ||--o{ WalletHolds : "reserves funds"
+Users ||--o{ IdempotencyRecords : "creates"
+Payments o|--o| IdempotencyRecords : "result of"
+
+' =========================================================
+' RELATIONSHIPS - FEES AND COMMISSIONS
+' =========================================================
+
+BillerServices o|--o{ FeeRules : "has rules"
+FeeRules o|--o{ Payments : "applied to"
+Promotions o|--o{ Payments : "applied to"
+Payments ||--o{ Commissions : "generates"
+Agents ||--o{ Commissions : "earns"
+LedgerEntries o|--o| Commissions : "records payout"
+
+' =========================================================
+' RELATIONSHIPS - NOTIFICATIONS
+' =========================================================
+
+Users ||--o{ Notifications : "receives"
+Payments o|--o{ Notifications : "triggers"
+Notifications ||--o{ NotificationAttempts : "has attempts"
+
+' =========================================================
+' RELATIONSHIPS - RECONCILIATION
+' =========================================================
+
+Billers ||--o{ SettlementFiles : "provides"
+SettlementFiles ||--o{ SettlementRecords : "contains"
+Payments o|--o{ SettlementRecords : "matched to"
+SettlementFiles ||--o{ ReconciliationReports : "reported by"
+
+' =========================================================
+' RELATIONSHIPS - AUDIT
+' =========================================================
+
+Users o|--o{ AuditLogs : "performs"
+
+' =========================================================
+' IMPORTANT DATABASE CONSTRAINTS
+' =========================================================
+
+note right of Wallets
+    Constraints:
+    - UNIQUE(UserId)
+    - AvailableBalance >= 0
+    - HeldBalance >= 0
+    - Monetary values use DECIMAL(19,4)
+
+    AvailableBalance and HeldBalance are
+    wallet balance projections, not ledger entries.
+    LedgerEntries remain the financial movement
+    record and must be updated transactionally
+    with the corresponding wallet balance changes.
+end note
+
+note right of LedgerEntries
+    Financial integrity:
+    - Every wallet money movement creates
+      a corresponding ledger entry.
+    - Amount must be greater than zero.
+    - Direction identifies debit or credit.
+    - PaymentId is nullable for non-payment
+      wallet movements.
+    - WalletHoldId is nullable when the entry
+      is not related to a hold.
+    - Ledger entries are immutable.
+end note
+
+note right of WalletHolds
+    Constraints:
+    - Amount > 0
+    - A payment may have multiple holds.
+    - A hold belongs to exactly one wallet
+      and one payment.
+    - Hold creation, capture, and release
+      must be transactionally consistent
+      with wallet balances and ledger entries.
+end note
+
+note right of BillerServices
+    Unique constraint:
+    UNIQUE(BillerId, ServiceCode)
+end note
+
+note right of BillerRequiredFields
+    Unique constraint:
+    UNIQUE(BillerServiceId, FieldCode)
+end note
+
+note right of Payments
+    Constraints:
+    - Amount > 0
+    - FeeAmount >= 0
+    - DiscountAmount >= 0
+    - TotalAmount >= 0
+    - TotalAmount is the final amount charged.
+    - PaymentReference is globally unique.
+    - BillerTransactionReference should be
+      unique per biller when present.
+    - Status transitions must be validated
+      by the Payment Processing module.
+end note
+
+note right of IdempotencyRecords
+    Unique constraint:
+    UNIQUE(UserId, Operation, IdempotencyKey)
+
+    The scope is the requesting user and operation.
+    Repeated requests with the same key and scope
+    must return the stored result rather than
+    create another payment.
+
+    PaymentId is nullable while a request is
+    being processed and unique when populated.
+end note
+
+note right of FeeRules
+    Fee rules may be global or service-specific.
+    BillerServiceId is nullable for a global rule.
+
+    Validate that fixed and percentage values
+    are non-negative and that MinimumFee <= MaximumFee.
+    The applied fee is snapshotted in Payments.
+end note
+
+note right of Promotions
+    PromotionCode is unique.
+    DiscountValue and MaximumDiscount must
+    be non-negative.
+
+    Promotion eligibility and usage limits,
+    if required, need additional business rules.
+end note
+
+note right of Commissions
+    Constraints:
+    - Amount >= 0
+    - One commission record belongs to one
+      payment and one agent.
+    - LedgerEntryId is unique when populated.
+    - Commission payout must have a corresponding
+      ledger entry when money is moved.
+end note
+
+note right of NotificationAttempts
+    Unique constraint:
+    UNIQUE(NotificationId, AttemptNumber)
+
+    Each retry creates a new attempt record.
+    Failed delivery does not reverse a payment.
+end note
+
+note right of SettlementFiles
+    Unique constraints:
+    UNIQUE(BillerId, FileHash)
+    UNIQUE(BillerId, FileName)
+
+    FileHash prevents importing the same
+    settlement content more than once.
+end note
+
+note right of SettlementRecords
+    Constraints:
+    - UNIQUE(SettlementFileId, ExternalTransactionReference)
+    - PaymentId is nullable to support unmatched
+      external settlement records.
+    - DiscrepancyAmount may be zero when matched.
+end note
+
+note right of ReconciliationReports
+    A report belongs to one settlement file.
+    If only one report is allowed per file:
+    UNIQUE(SettlementFileId)
+
+    Report totals are calculated from the
+    settlement records processed for that file.
+end note
+
+note right of AuditLogs
+    ActorUserId is nullable for system or
+    external actors that do not map to Users.
+
+    ActorType and ActorIdentifier must identify
+    the actual actor when ActorUserId is null.
+    Action and OccurredAt are mandatory.
+    Audit records should be append-only.
+end note
+
+@enduml

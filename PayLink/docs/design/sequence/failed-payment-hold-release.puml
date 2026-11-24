@@ -1,0 +1,315 @@
+@startuml
+title PayLink - Refund a Failed Payment (Sequence Diagram)
+
+autonumber
+hide footbox
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 25
+skinparam BoxPadding 10
+skinparam maxMessageSize 100
+
+skinparam sequence {
+    ArrowColor #34495E
+    LifeLineBorderColor #7F8C8D
+    LifeLineBackgroundColor #FFFFFF
+    ParticipantBorderColor #34495E
+    ParticipantBackgroundColor #F8F9FA
+    ActorBorderColor #34495E
+    ActorBackgroundColor #FFFFFF
+    GroupBorderColor #34495E
+    GroupBackgroundColor #F8F9FA
+}
+
+actor Customer
+
+box "PayLink System"
+    participant "PayLink API" as API
+    participant "Payment Processing\nModule" as Payment
+    participant "Accounts and Wallet\nModule" as Wallet
+    participant Ledger
+    participant "Notifications Module" as Notifications
+end box
+
+' =====================================================
+' 1. REQUEST PAYMENT STATUS
+' =====================================================
+
+Customer -> API : GET /api/payments/{paymentId}
+activate API
+
+API -> Payment : GetPaymentStatus(paymentId)
+activate Payment
+
+Payment -> Payment : Retrieve payment details
+
+Payment --> API : Payment details + current status
+deactivate Payment
+
+API --> Customer : 200 OK\nPayment status and details
+deactivate API
+
+' =====================================================
+' 2. REQUEST FAILED PAYMENT REFUND
+' =====================================================
+
+== Failed Payment Refund ==
+
+Customer -> API : POST /api/payments/{paymentId}/refund\nIdempotency-Key
+activate API
+
+API -> API : Validate request\nAuthenticate and authorize customer
+
+alt Invalid request or unauthorized customer
+    API --> Customer : 400 / 401 / 403
+else Valid request
+
+    API -> Payment : RefundFailedPayment(paymentId, idempotencyKey)
+    activate Payment
+
+    ' -------------------------------------------------
+    ' 3. IDEMPOTENCY VALIDATION
+    ' -------------------------------------------------
+
+    Payment -> Payment : Check refund idempotency record
+
+    alt Duplicate refund request
+        Payment -> Payment : Verify request fingerprint
+
+        alt Same request
+            Payment --> API : Return original refund result
+            API --> Customer : Existing refund result
+        else Different request
+            Payment --> API : Idempotency conflict
+            API --> Customer : 409 Conflict
+        end
+
+    else New refund request
+
+        Payment -> Payment : Register refund operation\nStatus = Processing
+
+        ' -------------------------------------------------
+        ' 4. VALIDATE PAYMENT STATE
+        ' -------------------------------------------------
+
+        Payment -> Payment : Check current payment status
+
+        alt Payment status = Unknown
+
+            Payment --> API : Refund not permitted\nPayment outcome is unknown
+            API --> Customer : 409 Conflict\nPayment outcome pending confirmation
+
+            note right of Payment
+                Do not release the wallet hold.
+
+                Keep funds held until the biller
+                outcome is confirmed.
+            end note
+
+        else Payment status = Completed
+
+            Payment --> API : Failed-payment refund not applicable
+            API --> Customer : 409 Conflict\nSeparate refund approval required
+
+            note right of Payment
+                A completed payment must not use
+                the failed-payment refund flow.
+
+                Customer-requested refunds require
+                a separate support approval workflow.
+            end note
+
+        else Payment status = Refunded
+
+            Payment --> API : Return existing refund result
+            API --> Customer : 200 OK\nAlready refunded
+
+            note right of Payment
+                Idempotent behavior:
+                Do not release funds again.
+                Do not create additional ledger entries.
+            end note
+
+        else Payment status = Failed
+
+            ' -----------------------------------------
+            ' 5. VALIDATE ASSOCIATED WALLET HOLD
+            ' -----------------------------------------
+
+            Payment -> Wallet : ReleasePaymentHold(paymentId)
+            activate Wallet
+
+            Wallet -> Wallet : Find associated wallet hold
+
+            Wallet -> Wallet : Validate hold ownership,\namount and current status
+
+            alt Hold is active and valid
+
+                ' -------------------------------------
+                ' 6. RELEASE HELD FUNDS
+                ' -------------------------------------
+
+                Wallet -> Wallet : Decrease held balance
+                Wallet -> Wallet : Increase available balance
+
+                ' -------------------------------------
+                ' 7. RECORD LEDGER MOVEMENT
+                ' -------------------------------------
+
+                Wallet -> Ledger : RecordHoldRelease(\npaymentId, holdId, amount)
+                activate Ledger
+
+                Ledger -> Ledger : Check duplicate ledger movement
+                Ledger -> Ledger : Create credit ledger entry\nType = HoldRelease
+
+                Ledger --> Wallet : Ledger entry recorded
+                deactivate Ledger
+
+                Wallet -> Wallet : Mark hold as Released
+
+                Wallet --> Payment : Hold successfully released
+                deactivate Wallet
+
+                ' -------------------------------------
+                ' 8. UPDATE PAYMENT STATE
+                ' -------------------------------------
+
+                Payment -> Payment : Transition Failed -> Refunded
+
+                note right of Payment
+                    Refunded here means the original
+                    held wallet funds have been
+                    released back to available balance.
+
+                    No additional money is credited.
+                end note
+
+                ' -------------------------------------
+                ' 9. PUBLISH REFUND EVENT
+                ' -------------------------------------
+
+                Payment -> Payment : Publish PaymentRefunded event
+
+                ' -------------------------------------
+                ' 10. NOTIFY CUSTOMER
+                ' -------------------------------------
+
+                Payment -> Notifications : HandlePaymentRefunded(event)
+                activate Notifications
+
+                Notifications -> Notifications : Prepare refund notification
+                Notifications -> Notifications : Send SMS / Push notification
+                Notifications -> Notifications : Record notification attempt
+
+                alt Notification sent successfully
+                    Notifications --> Payment : Notification sent
+                else Notification delivery failed
+                    Notifications -> Notifications : Record failure
+                    Notifications -> Notifications : Schedule retry
+                    Notifications --> Payment : Notification pending retry
+
+                    note right of Notifications
+                        Notification failure must not
+                        reverse the wallet release
+                        or payment state transition.
+                    end note
+                end
+
+                deactivate Notifications
+
+                ' -------------------------------------
+                ' 11. COMPLETE REFUND REQUEST
+                ' -------------------------------------
+
+                Payment -> Payment : Mark refund operation Completed
+                Payment -> Payment : Save idempotency result
+
+                Payment --> API : Refund successful\nUpdated payment status = Refunded
+                deactivate Payment
+
+                API --> Customer : 200 OK\nPayment status = Refunded
+
+            else Hold release failed
+
+                Wallet --> Payment : Hold release rejected\nFailure reason
+                deactivate Wallet
+
+                Payment -> Payment : Keep payment status = Failed
+                Payment -> Payment : Log refund failure
+                Payment -> Payment : Update idempotency result
+
+                Payment --> API : Refund failed\nHold release unsuccessful
+                deactivate Payment
+
+                API --> Customer : 409 / 500\nRefund could not be completed
+
+                note right of Payment
+                    Do not transition the payment
+                    to Refunded.
+
+                    Do not report a successful refund
+                    when the wallet release fails.
+                end note
+
+            end
+        end
+    end
+end
+
+' =====================================================
+' 12. DOMAIN INVARIANTS
+' =====================================================
+
+note over Payment, Wallet
+    Payment Processing owns:
+    - Payment lifecycle transitions.
+    - Refund orchestration.
+    - Refund idempotency.
+
+    Accounts and Wallet owns:
+    - Hold validation and release.
+    - Available and held balance updates.
+
+    Ledger owns:
+    - Recording immutable money movements.
+    - Preventing duplicate ledger movements.
+end note
+
+note over Wallet, Ledger
+    Wallet balance invariants:
+
+    Available balance >= 0
+    Held balance >= 0
+
+    Releasing a hold:
+    Held balance decreases.
+    Available balance increases.
+
+    The release must produce exactly
+    one corresponding ledger movement.
+end note
+
+note bottom of Payment
+    Important consistency requirement:
+
+    Wallet release, ledger recording,
+    hold status update and payment
+    transition must be handled with
+    reliable transactional consistency.
+
+    Exact transaction boundaries and
+    recovery behavior require implementation
+    design decisions.
+end note
+
+legend bottom
+    |= Message |= Meaning |
+    | -> | Synchronous request |
+    | --> | Response |
+    | alt / else | Alternative business flow |
+    | activate / deactivate | Participant execution |
+endlegend
+
+@enduml

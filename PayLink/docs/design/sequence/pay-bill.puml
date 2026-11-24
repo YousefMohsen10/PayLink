@@ -1,0 +1,545 @@
+@startuml
+title PayLink - Pay a Bill (Sequence Diagram)
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 20
+skinparam BoxPadding 10
+skinparam maxMessageSize 100
+
+skinparam sequence {
+    ArrowColor #34495E
+    LifeLineBorderColor #7F8C8D
+    LifeLineBackgroundColor #FFFFFF
+    ParticipantBorderColor #34495E
+    ParticipantBackgroundColor #F8F9FA
+    ActorBorderColor #34495E
+    ActorBackgroundColor #FFFFFF
+    GroupBorderColor #34495E
+    GroupBackgroundColor #F8F9FA
+}
+
+actor Customer
+
+participant "PayLink API" as API
+
+box "PayLink - Modular Monolith"
+    participant "Payment Processing\nModule" as Payment
+    participant "Biller Catalog\nModule" as Catalog
+    participant "Fees Module" as Fees
+    participant "Fraud Module" as Fraud
+    participant "Accounts and Wallet\nModule" as Wallet
+    participant "Biller Integration\nModule" as Integration
+    participant "Notifications Module" as Notifications
+end box
+
+participant "External Biller" as Biller
+
+' =====================================================
+' 1. PAYMENT REQUEST AND IDEMPOTENCY
+' =====================================================
+
+Customer -> API : POST /api/payments\nPaymentRequest + Idempotency-Key
+activate API
+
+API -> API : Validate request structure,\nauthentication and authorization
+
+alt Invalid request
+    API --> Customer : 400 Bad Request\nValidation errors
+else Valid request
+
+    API -> Payment : InitiatePayment(request, idempotencyKey)
+    activate Payment
+
+    Payment -> Payment : Find existing idempotency record
+
+    alt Duplicate idempotency key
+        Payment -> Payment : Verify request fingerprint
+
+        alt Same request fingerprint
+            Payment --> API : Return original payment result
+            API --> Customer : Original payment response
+        else Different request fingerprint
+            Payment --> API : Idempotency conflict
+            API --> Customer : 409 Conflict
+        end
+
+    else New idempotency key
+
+        Payment -> Payment : Register idempotency record\n(Processing)
+
+        ' =================================================
+        ' 2. BILLER SERVICE VALIDATION AND INQUIRY
+        ' =================================================
+
+        Payment -> Catalog : ValidateBillerService(serviceId)
+        activate Catalog
+        Catalog --> Payment : Service details and availability
+        deactivate Catalog
+
+        alt Invalid or disabled biller service
+            Payment -> Payment : Mark request as rejected
+            Payment --> API : Biller service unavailable
+            API --> Customer : Payment rejected
+
+        else Valid biller service
+
+            opt Biller supports bill inquiry
+                Payment -> Integration : InquireBill(service, customerInputs)
+                activate Integration
+
+                Integration -> Biller : Bill inquiry request
+                activate Biller
+                Biller --> Integration : Bill details and amount
+                deactivate Biller
+
+                Integration --> Payment : Inquiry result
+                deactivate Integration
+            end
+
+            ' =================================================
+            ' 3. FEES AND TOTAL CALCULATION
+            ' =================================================
+
+            Payment -> Fees : CalculateFees(paymentAmount, serviceId)
+            activate Fees
+            Fees --> Payment : FeeCalculation + totalAmount
+            deactivate Fees
+
+            note right of Fees
+                Service fee is calculated separately.
+
+                Total amount =
+                bill amount + service fee
+                - applicable discount (if any).
+            end note
+
+            ' =================================================
+            ' 4. FRAUD CHECKS
+            ' =================================================
+
+            Payment -> Fraud : EvaluatePayment(customerId,\namount, daily limits)
+            activate Fraud
+            Fraud --> Payment : Fraud evaluation result
+            deactivate Fraud
+
+            alt Fraud check failed
+                Payment -> Payment : Reject payment
+                Payment -> Payment : Update idempotency result
+                Payment --> API : Fraud rejection
+                API --> Customer : Payment rejected
+
+            else Fraud check passed
+
+                ' =============================================
+                ' 5. CREATE PAYMENT AND HOLD WALLET FUNDS
+                ' =============================================
+
+                Payment -> Payment : Create Payment\nStatus = Initiated
+
+                Payment -> Wallet : PlaceHold(customerId,\ntotalAmount, paymentId)
+                activate Wallet
+
+                alt Insufficient wallet funds
+                    Wallet --> Payment : Hold rejected\nInsufficient funds
+                    Payment -> Payment : Mark payment as Failed
+                    Payment -> Payment : Update idempotency result
+                    Payment --> API : Insufficient wallet funds
+                    API --> Customer : Payment rejected\nInsufficient balance
+
+                else Sufficient wallet funds
+
+                    Wallet -> Wallet : Reserve available funds\nIncrease held balance
+                    Wallet --> Payment : Hold created
+                    deactivate Wallet
+
+                    ' =========================================
+                    ' 6. BILLER PAYMENT PROCESSING
+                    ' =========================================
+
+                    Payment -> Integration : ProcessPayment(payment details)
+                    activate Integration
+
+                    Integration -> Biller : Submit bill payment request
+                    activate Biller
+
+                    alt Synchronous biller - successful response
+
+                        Biller --> Integration : Payment confirmed
+                        Integration --> Payment : Successful biller response
+
+                        deactivate Biller
+                        deactivate Integration
+
+                        ' =====================================
+                        ' 7. COMPLETE PAYMENT
+                        ' =====================================
+
+                        Payment -> Payment : Transition to Completed
+
+                        Payment -> Wallet : CaptureHold(paymentId)
+                        activate Wallet
+
+                        Wallet -> Wallet : Convert held amount\ninto final wallet debit
+                        Wallet -> Wallet : Record ledger entries\nfor money movement
+                        Wallet --> Payment : Hold captured
+                        deactivate Wallet
+
+                        ' =====================================
+                        ' 8. RECORD FEES AND COMMISSIONS
+                        ' =====================================
+
+                        Payment -> Fees : FinalizeFeeAndCommission(paymentId)
+                        activate Fees
+                        Fees -> Fees : Record service fee
+                        Fees -> Fees : Calculate eligible agent commission
+                        Fees --> Payment : Fee and commission results
+                        deactivate Fees
+
+                        note right of Payment
+                            Every wallet money movement
+                            must be recorded in the ledger.
+
+                            Commission is separate from
+                            the service fee.
+
+                            Commission eligibility depends
+                            on the payment channel and
+                            applicable business rules.
+                        end note
+
+                        ' =====================================
+                        ' 9. PUBLISH COMPLETION EVENT
+                        ' =====================================
+
+                        Payment -> Payment : Publish PaymentCompleted event
+
+                        Payment -> Notifications : HandlePaymentCompleted(event)
+                        activate Notifications
+
+                        par SMS notification
+                            Notifications -> Notifications : Prepare SMS
+                            Notifications -> Notifications : Dispatch SMS
+                        else Push notification
+                            Notifications -> Notifications : Prepare push message
+                            Notifications -> Notifications : Dispatch push message
+                        end
+
+                        opt Notification delivery failure
+                            Notifications -> Notifications : Record failed attempt
+                            Notifications -> Notifications : Schedule notification retry
+                            note right of Notifications
+                                Notification failure must not
+                                reverse or modify payment success.
+                            end note
+                        end
+
+                        Notifications --> Payment : Notification processing accepted
+                        deactivate Notifications
+
+                        ' =====================================
+                        ' 10. RETURN PAYMENT RESULT
+                        ' =====================================
+
+                        Payment -> Payment : Update idempotency result
+                        Payment --> API : Completed payment result
+                        deactivate Payment
+
+                        API --> Customer : 200 OK\nPayment completed
+
+                    else Synchronous biller - refusal
+
+                        Biller --> Integration : Payment refused\nFailure reason
+                        Integration --> Payment : Biller rejection
+
+                        deactivate Biller
+                        deactivate Integration
+
+                        Payment -> Payment : Transition to Failed
+                        Payment -> Wallet : ReleaseHold(paymentId)
+                        activate Wallet
+                        Wallet -> Wallet : Restore available balance
+                        Wallet -> Wallet : Record hold release ledger entry
+                        Wallet --> Payment : Hold released
+                        deactivate Wallet
+
+                        Payment -> Payment : Update idempotency result
+                        Payment --> API : Payment failed
+                        deactivate Payment
+
+                        API --> Customer : Payment failed\nBiller refusal
+
+                    else Biller timeout after 10 seconds
+
+                        ... 10 seconds elapsed ...
+
+                        Biller --x Integration : No response / timeout
+                        Integration --> Payment : Biller timeout
+
+                        deactivate Biller
+                        deactivate Integration
+
+                        Payment -> Payment : Transition to Unknown
+                        note right of Payment
+                            Unknown means the final biller
+                            outcome is not yet known.
+
+                            Do not release the wallet hold
+                            while the outcome is uncertain.
+                        end note
+
+                        Payment -> Payment : Schedule status checks\nAfter 1, 5 and 15 minutes
+
+                        Payment -> Payment : Update idempotency result
+                        Payment --> API : Payment status Unknown
+                        deactivate Payment
+
+                        API --> Customer : 202 Accepted\nPayment status pending confirmation
+
+                    end
+                end
+            end
+        end
+    end
+end
+
+' =====================================================
+' 11. ASYNCHRONOUS BILLER FLOW - TOPUPNET
+' =====================================================
+
+== Asynchronous Biller Processing (TopUpNet) ==
+
+note over Customer, Biller
+    This flow is used when the selected biller
+    supports asynchronous payment confirmation.
+end note
+
+Customer -> API : Submit payment request
+activate API
+
+API -> Payment : InitiatePayment(request, idempotencyKey)
+activate Payment
+
+Payment -> Catalog : ValidateBillerService(serviceId)
+Catalog --> Payment : Valid service
+
+Payment -> Fees : CalculateFees(paymentAmount, serviceId)
+Fees --> Payment : FeeCalculation + totalAmount
+
+Payment -> Fraud : EvaluatePayment(customerId, amount)
+Fraud --> Payment : Approved
+
+Payment -> Payment : Create Payment\nStatus = Initiated
+
+Payment -> Wallet : PlaceHold(totalAmount, paymentId)
+activate Wallet
+Wallet --> Payment : Hold created
+deactivate Wallet
+
+Payment -> Integration : ProcessPayment(payment details)
+activate Integration
+
+Integration -> Biller : Submit asynchronous payment request
+activate Biller
+
+Biller --> Integration : Accepted\nBiller reference
+deactivate Biller
+
+Integration --> Payment : Accepted response
+deactivate Integration
+
+Payment -> Payment : Transition to AwaitingBillerConfirmation
+
+Payment -> Payment : Update idempotency result
+
+Payment --> API : Payment accepted - awaiting confirmation
+deactivate Payment
+
+API --> Customer : 202 Accepted\nPayment pending
+deactivate API
+
+... Biller processes payment asynchronously ...
+
+Biller -> API : Payment callback\nBiller reference + final status
+activate API
+
+API -> Integration : Validate and process callback
+activate Integration
+
+Integration -> Payment : HandleBillerCallback(reference, status)
+activate Payment
+
+Payment -> Payment : Verify callback authenticity\nand correlate payment
+
+alt Callback already processed
+    Payment --> Integration : Duplicate callback ignored
+
+else Valid first callback - successful
+
+    Payment -> Payment : Transition to Completed
+
+    Payment -> Wallet : CaptureHold(paymentId)
+    activate Wallet
+    Wallet -> Wallet : Debit held funds
+    Wallet -> Wallet : Record ledger entries
+    Wallet --> Payment : Hold captured
+    deactivate Wallet
+
+    Payment -> Fees : FinalizeFeeAndCommission(paymentId)
+    Fees --> Payment : Fee and commission recorded
+
+    Payment -> Payment : Publish PaymentCompleted event
+
+    Payment -> Notifications : HandlePaymentCompleted(event)
+    activate Notifications
+
+    Notifications -> Notifications : Send SMS and push notifications
+    Notifications -> Notifications : Record notification attempts
+
+    Notifications --> Payment : Notification processing accepted
+    deactivate Notifications
+
+    Payment --> Integration : Payment completed
+
+else Valid first callback - failed
+
+    Payment -> Payment : Transition to Failed
+
+    Payment -> Wallet : ReleaseHold(paymentId)
+    activate Wallet
+    Wallet -> Wallet : Restore available funds
+    Wallet -> Wallet : Record hold release ledger entry
+    Wallet --> Payment : Hold released
+    deactivate Wallet
+
+    Payment -> Payment : Publish PaymentFailed event
+
+    Payment --> Integration : Payment failed
+
+end
+
+deactivate Payment
+Integration --> API : Callback processing result
+deactivate Integration
+
+API --> Biller : Callback acknowledged
+deactivate API
+
+note over Payment, Wallet
+    Callback processing must be idempotent.
+
+    A payment must not be completed twice,
+    and wallet funds must not be captured twice.
+
+    The same protection applies to repeated
+    failure callbacks and conflicting callbacks.
+end note
+
+' =====================================================
+' 12. TIMEOUT RETRY / STATUS CHECK FLOW
+' =====================================================
+
+== Unknown Payment - Retry and Status Resolution ==
+
+loop Scheduled retries after 1, 5 and 15 minutes
+    Payment -> Integration : CheckPaymentStatus(billerReference)
+    activate Integration
+
+    Integration -> Biller : Query payment status
+    activate Biller
+
+    alt Biller confirms success
+        Biller --> Integration : Confirmed
+        Integration --> Payment : Successful status
+        deactivate Biller
+        deactivate Integration
+
+        Payment -> Payment : Transition to Completed
+        Payment -> Wallet : CaptureHold(paymentId)
+        Wallet --> Payment : Hold captured
+        Payment -> Fees : FinalizeFeeAndCommission(paymentId)
+        Fees --> Payment : Finalized
+        Payment -> Notifications : Publish completion notification
+        break
+
+    else Biller confirms failure
+        Biller --> Integration : Failed
+        Integration --> Payment : Failed status
+        deactivate Biller
+        deactivate Integration
+
+        Payment -> Payment : Transition to Failed
+        Payment -> Wallet : ReleaseHold(paymentId)
+        Wallet --> Payment : Hold released
+        Payment -> Notifications : Publish failure notification
+        break
+
+    else Still unknown
+        Biller --> Integration : Pending / Unknown
+        Integration --> Payment : Status unresolved
+        deactivate Biller
+    end
+end
+
+note over Payment, Integration
+    The retry schedule is specified as
+    1, 5 and 15 minutes.
+
+    The behavior after the final retry
+    is not specified and requires a
+    business decision.
+
+    Retrying a payment submission is not
+    equivalent to checking its status.
+    A new submission must not cause
+    a duplicate bill payment.
+end note
+
+' =====================================================
+' DOMAIN AND ARCHITECTURAL ASSUMPTIONS
+' =====================================================
+
+note bottom of API
+    API is the external REST entry point.
+
+    Internal module interactions are shown
+    as direct application-level calls,
+    not database access between modules.
+end note
+
+note bottom of Integration
+    Biller Integration isolates protocol
+    differences:
+
+    ElectroCo: REST/JSON, synchronous
+    AquaCo: SOAP/XML over HTTP
+    TopUpNet: REST/JSON, asynchronous callback
+    NetCo: CSV batch integration (optional)
+end note
+
+note bottom of Wallet
+    Wallet operations must preserve:
+
+    Available balance >= 0
+    Held balance >= 0
+
+    All monetary values use Decimal.
+    Every money movement is recorded
+    in the wallet ledger.
+end note
+
+legend bottom
+    |= Message style |= Meaning |
+    | -> | Synchronous request |
+    | --> | Response |
+    | -->> | Asynchronous callback / event |
+    | --x | Timeout or missing response |
+    | par | Parallel execution |
+    | alt / else | Alternative business flows |
+    | loop | Repeated processing |
+endlegend
+
+@enduml
