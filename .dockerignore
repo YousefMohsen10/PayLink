@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+.git
+.env
+.env.*
+!.env.example
+TestResults
+.dotnet-home
+.docker-config
+.npm-cache
