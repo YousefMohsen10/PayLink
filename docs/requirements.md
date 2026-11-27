@@ -3,7 +3,7 @@
 > **Project:** PayLink Digital Wallet & Utility Bill-Payment Backend  
 > **Phase:** Phase 1 — Requirements, Design & DevOps Foundation (Due: Wednesday, 25 November 2026)  
 > **Author:** Member 1 (Mohab Naser) — Requirements Lead  
-> **Document Path:** `PayLink/docs/requirements.md` (PDF submission: `PayLink/docs/Phase1_Requirements_Pack.pdf`)
+> **Document Path:** `docs/requirements.md` (PDF submission: `docs/Phase1_Requirements_Pack.pdf`)
 
 ---
 
@@ -15,7 +15,7 @@
 |---|---|
 | **Project Name** | PayLink — Digital Wallet & Utility Bill-Payment Backend |
 | **Document Title** | Phase 1 Requirements Pack |
-| **Version & Status** | v1.1 — ADR-Aligned Submission Ready (Git Tag Target: `phase-1`) |
+| **Version & Status** | v1.2 — Final Phase 1 Submission (Git Tag: phase-1) |
 | **Date** | 2026-11-24 |
 | **Lead Author** | Member 1 (Mohab Naser) — Requirements Lead |
 | **Course Deliverable** | Phase 1 Requirements Pack (10 / 30 Phase 1 points; 100-point project) |
@@ -26,21 +26,21 @@ Per Section 7 of the Student Brief, leadership roles rotate between Phase 1 and 
 
 | Team Member | Phase 1 Role | Primary Deliverables |
 |---|---|---|
-| **Member 1 (Mohab Naser)** | Requirements & Product Lead | Requirements Pack (`PayLink/docs/requirements.md` + PDF), Requirements prompt log |
-| **Member 2 (Zeyad Abdel-Monem)** | Design & Architecture Lead | Design Pack (`PayLink/docs/design/`): Use Case, Domain Class, Sequence, State, ER diagrams; ADRs (`PayLink/docs/adr/`) |
-| **Member 3 (Youssef)** | DevOps & Backend Skeleton Lead | Protected `main` branch, `.NET 10` + Microsoft SQL Server Docker/Compose skeleton, GitHub Actions CI |
-| **Member 4 (Sayed)** | Integration, QA & Prompt Log Lead | Hard-case & NFR test plan alignment, consolidated Prompt Log (`PayLink/docs/prompt-log.md`) |
+| **Member 1 (Mohab Naser)** | Requirements & Product Lead | Requirements Pack (`docs/requirements.md` + PDF), Requirements prompt log |
+| **Member 2 (Zeyad Abdel-Monem)** | Design & Architecture Lead | Design Pack (`docs/design/`): Use Case, Domain Class, Component, Sequence, State, ER diagrams; ADRs (`docs/adr/`) |
+| **Member 3 (Youssef)** | DevOps & Backend Skeleton Lead | Protected `main` branch, `.NET 10` + React + Microsoft SQL Server Docker/Compose skeleton, GitHub Actions CI |
+| **Member 4 (Sayed)** | Integration, QA & Prompt Log Lead | Hard-case & NFR test plan alignment, consolidated Prompt Log (`docs/prompt-log.md`) |
 
 ### 1.3 Declared Technology Stack (Fixed After Phase 1)
 
-In accordance with Section 3.4 of the Student Brief and accepted repository ADRs (`PayLink/docs/adr/ADR-001`–`ADR-003`), the team locks the following stack in Phase 1 (fixed for Phase 2):
+In accordance with Section 3.4 of the Student Brief and accepted repository ADRs (`docs/adr/ADR-001`–`ADR-003`), the team locks the following stack in Phase 1 (fixed for Phase 2):
 
 | Layer | Declared Choice | Engineering Notes |
 |---|---|---|
 | **Backend API & Domain** | `.NET 10 (ASP.NET Core 10)` (`net10.0`, C#) | Modular Monolith + Clean Architecture (`PayLink.Api` host + 8 isolated modules + `BuildingBlocks` + `mock-billers/{AquaCo,ElectroCo,TopUpNet}`, per `ADR-002` & `ADR-003`); native `decimal` precision; OpenAPI (>=20 REST endpoints); evolves Notifications & Reconciliation to event-driven messaging in Phase 2 |
 | **Web Client (UI)** | `React` (`src/Frontend/`) | Lightweight thin web client covering customer, agent, support, and admin workflows (grading focuses on the backend) |
 | **Relational Database** | `Microsoft SQL Server` *(Locked per `ADR-001`)* | `EF Core SQL Server` provider; >=10 normalized tables, `decimal(18,2)` money columns, UTC `datetime2` timestamps, ACID transactions & explicit concurrency control, and versioned migrations committed to Git |
-| **Containerization & CI** | Docker, Docker Compose, GitHub Actions | Single `docker compose up` boots `PayLink.Api`, Microsoft SQL Server, and mock billers (`AquaCo`, `ElectroCo`, `TopUpNet`); CI builds, lints, runs tests (`UnitTests`, `IntegrationTests`, `ArchitectureTests`), reports coverage (>=70% domain), and deploys locally in Phase 2 |
+| **Containerization & CI** | Docker, Docker Compose, GitHub Actions | In Phase 1, `docker compose up` boots the `PayLink.Api` skeleton, React/Nginx frontend, and Microsoft SQL Server (with persistent `sqlserver_data` volume, per `docs/phase-1.md`), while the mock billers (`AquaCo`, `ElectroCo`, `TopUpNet`) are scaffolded under `mock-billers/` and wired into Compose in Phase 2; GitHub Actions CI builds, lints, runs tests (`UnitTests`, `IntegrationTests`, `ArchitectureTests`), and reports coverage (`>=70%` domain target in Phase 2) |
 
 ### 1.4 Module & Biller Scope
 
@@ -639,27 +639,35 @@ During requirements analysis and AI-assisted review of the Student Brief, the te
 
 ---
 
-## 8. Cross-Team Alignment Notes (Phase 1 Handoff)
+## 8. Phase 1 Cross-Artifact Alignment & Verification Summary
 
-To keep all four Phase 1 deliverables consistent before tagging `phase-1`, teammates should align against the following contracts from this document and accepted repository ADRs (`PayLink/docs/adr/ADR-001`–`ADR-003`):
+All four Phase 1 deliverables under the unified `docs/` hierarchy — `docs/requirements.md`, `docs/design/` (7 PlantUML source files), `docs/adr/` (`ADR-001`–`ADR-003`), and `docs/prompt-log.md` — together with the Phase 1 DevOps and `.NET 10` runtime skeleton (`docs/phase-1.md`, `docs/architecture.md`, `docs/infrastructure.md`, `docker-compose.yml`) have been verified as mutually consistent for the `phase-1` submission tag.
 
-### 8.1 Handoff for Member 2 (Zeyad Abdel-Monem) — Design & Architecture Lead (`PayLink/docs/design/` & `PayLink/docs/adr/`)
+### 8.1 Verified Cross-Artifact Invariants
 
-- **Use Case Diagram:** Model all 5 active actors (`Basic Customer`, `Verified Customer`, `Agent`, `Admin`, `Support`) and external systems (`Billers`, `Notification Providers`) tracing cleanly to `FR-1`–`FR-28`.
-- **Domain Class Diagram:** Ensure `Wallet` exposes ledger-computed `AvailableBalance` and `HeldBalance` (no mutable balance fields), `Payment` implements the **State** pattern, `IBillerAdapter` + `BillerAdapterFactory` implement **Adapter + Factory**, `IFeeStrategy` implements **Strategy**, `IFraudRule` implements **Chain of Responsibility**, and notification/retry flows align with **Observer** and **Command**. Include `RefundRequest`, `AuditLog`, and `ReconciliationReport`.
-- **Sequence Diagrams:**
-  1. *Pay a Bill:* Show Idempotency check -> Fraud Chain -> Atomic Ledger Hold (`Initiated -> FundsHeld`) -> Biller Adapter (`SentToBiller`) -> Settlement + Fee/Commission Ledger (`Completed`) -> Async Notification Event.
-  2. *Refund a Failed Payment:* Show Biller Refusal (`HC-3`) or Confirmed Non-Receipt -> `Failed` -> Hold Release Ledger Entries (`Failed -> Refunded`) -> Failure SMS/Push with clear reason.
-- **State Diagram:** Reproduce **strictly** the 8 states and 9 transitions in Section 4.1 (`Completed`, `Rejected`, `Refunded` final; no direct transition from `Unknown` to `Refunded`).
-- **ER Diagram:** Design >=10 normalized **Microsoft SQL Server** tables (e.g., `users`, `wallets`, `ledger_entries`, `billers`, `biller_services`, `payments`, `payment_state_history`, `idempotency_records`, `fee_configurations`, `fraud_configurations`, `notifications`, `audit_logs`, `reconciliation_reports`, `reconciliation_discrepancies`, `refund_requests`) using `decimal(18,2)` for every monetary column, UTC `datetime2` for timestamps, and a unique index on `(AccountId, IdempotencyKey)` per `ADR-001`.
+| Alignment Area | Verified Phase 1 Contract Across All Artifacts | Aligned Deliverables |
+|---|---|---|
+| **Payment Lifecycle (§2.5)** | Strictly **8 states** (`Initiated`, `FundsHeld`, `Rejected`, `SentToBiller`, `Completed`, `Failed`, `Unknown`, `Refunded`) and **9 legal transitions**; terminal states `Completed`, `Rejected`, and `Refunded`; zero auto-refund from `Unknown`; no invented intermediate states (such as `AwaitingBillerConfirmation` — TopUpNet `"accepted"` is recorded as metadata while in `SentToBiller`); post-completion refunds (`FR-27`) modeled via separate `RefundRequest` compensating ledger entries | `docs/requirements.md` (§4.1, `FR-11`, `AM-08`, `AM-11`), `docs/design/state/payment-state.puml`, `docs/design/sequence/pay-bill.puml`, `docs/design/sequence/failed-payment-hold-release.puml`, `docs/design/class/paylink-domain-class.puml` |
+| **Verification Tiers & Business Rules (§2.6)** | Strictly **2 verification tiers**: `Basic` (`5,000.00 EGP/day`) and `Verified` (`30,000.00 EGP/day`), applied to bill amount only; single-payment bounds `5.00–10,000.00 EGP`; configurable fee strategies (fixed `2.50 EGP`, `1.5%` min `1.00 EGP`, tiered `2.00 / 4.00 EGP`, single-biller `0.00 EGP` promotion); `40%` agent commission credited on `Completed` only; velocity rule `>5` attempts in `60 s` -> `10 min` block; `10 s` live-biller timeout; `1/5/15 min` retries; `3` notification retries -> `Undelivered` | `docs/requirements.md` (§4.2, `FR-1`–`FR-28`, `AM-01`–`AM-12`), `docs/design/use-case/paylink-use-case.puml`, `docs/design/class/paylink-domain-class.puml`, `docs/design/er/paylink-er.puml` |
+| **Database, Types & Ledger Integrity (`ADR-001`)** | **Microsoft SQL Server** (`EF Core SQL Server` provider); exact money types — C# `decimal` / SQL Server `DECIMAL(18,2)` rounded via `MidpointRounding.AwayFromZero` (zero `float`/`double`); UTC `DATETIME2` timestamps with `Africa/Cairo` business-day cutoffs; `Guid` / `UNIQUEIDENTIFIER` primary keys across domain and schema; append-only `LedgerEntries` with derived wallet balances (**no mutable balance columns on `Wallets`**); `UNIQUE(AccountId, IdempotencyKey)` enforcing idempotent payment processing (`FR-10`, `HC-1`) | `docs/adr/ADR-001-database-engine.md`, `docs/requirements.md` (§1.3, §2.2, `FR-5`, `FR-10`, `NFR-1`, `NFR-7`, `AM-04`, `AM-09`, `AM-10`), `docs/design/class/paylink-domain-class.puml`, `docs/design/er/paylink-er.puml` |
+| **Modular Monolith & DevOps Skeleton (`ADR-002`, `ADR-003`)** | One deployable `.NET 10` (`PayLink.Api`) host + 8 isolated modules (`AccountsWallet`, `BillerCatalog`, `PaymentProcessing`, `BillerIntegration`, `FeesCommissions`, `Notifications`, `FraudChecks`, `Reconciliation`) with `Domain` / `Application` / `Infrastructure` projects + `BuildingBlocks` + `src/Frontend/` (`React`) + `mock-billers/{AquaCo,ElectroCo,TopUpNet}`; zero direct module-to-module internal project references; Phase 1 `docker compose up` boots `PayLink.Api`, React/Nginx frontend, and SQL Server (persistent `sqlserver_data` volume), with mock billers wired into Compose in Phase 2 | `docs/adr/ADR-002-modular-monolith.md`, `docs/adr/ADR-003-module-communication.md`, `docs/design/component/paylink-modular-monolith.puml`, `docs/phase-1.md`, `docs/architecture.md`, `docs/infrastructure.md`, `docker-compose.yml` |
+| **Consolidated AI Prompt Log (Page 14 Schema)** | All **4 team members'** Phase 1 entries — Member 1 (Requirements), Member 2 (Design & ADRs), Member 3 (DevOps & Skeleton), and Member 4 (QA & Cross-Artifact Review) — consolidated in `docs/prompt-log.md` adhering to the exact Page-14 7-column schema with honest accept/reject/fix verdicts | `docs/prompt-log.md` |
 
-### 8.2 Handoff for Member 3 (Youssef) — DevOps & `.NET 10` Skeleton Lead
+### 8.2 Verified Phase 1 Deliverable Inventory
 
-- **Database Engine Locked (`ADR-001`):** Use **Microsoft SQL Server** with the **`EF Core SQL Server`** provider and versioned schema migrations committed in the repository (`PayLink/docs/adr/ADR-001-database-engine.md`).
-- **Modular Monolith + Clean Architecture Layout (`ADR-002` & `ADR-003`):** Align with `origin/develop`'s `.NET 10` (`net10.0`) structure: one deployable `PayLink.Api` host + 8 isolated modules (`AccountsWallet`, `BillerCatalog`, `PaymentProcessing`, `BillerIntegration`, `FeesCommissions`, `Notifications`, `FraudChecks`, `Reconciliation`, each structured with `Domain` / `Application` / `Infrastructure`) + `BuildingBlocks` + `mock-billers/{AquaCo,ElectroCo,TopUpNet}` + `tests/{UnitTests,IntegrationTests,ArchitectureTests}` + `src/Frontend/` (`React`). Enforce zero direct module-to-module internal project references (explicit public contracts and integration events) so `NFR-4` (ElectroCo v2 / new biller isolation) is verified by `ArchitectureTests`.
-- **Docker & GitHub Actions CI:** Ensure `docker compose up` boots `PayLink.Api`, Microsoft SQL Server, and the mock billers from a clean clone, `main` branch protection requires PR review, and GitHub Actions runs build, lint/format, and `dotnet test` with coverage output ready for the Phase 2 `>= 70%` domain-coverage gate.
+- **Requirements Pack:** `docs/requirements.md` (and PDF submission `docs/Phase1_Requirements_Pack.pdf`) — all 28 functional requirements (`19 Must`, `7 Should`, `2 Could`), 8 measurable NFRs, 12 resolved ambiguities, exact §2.5 state machine, exact §2.6 business rules, and 8 Hard Cases (`HC-1`–`HC-8`).
+- **Design Pack (`docs/design/` — 7 PlantUML source files):**
+  - `docs/design/use-case/paylink-use-case.puml`
+  - `docs/design/class/paylink-domain-class.puml`
+  - `docs/design/component/paylink-modular-monolith.puml`
+  - `docs/design/sequence/pay-bill.puml`
+  - `docs/design/sequence/failed-payment-hold-release.puml`
+  - `docs/design/state/payment-state.puml`
+  - `docs/design/er/paylink-er.puml`
+- **Architecture Decision Records (`docs/adr/`):** `ADR-001-database-engine.md` (`Accepted (Phase 1 Final)`), `ADR-002-modular-monolith.md` (`Accepted (Phase 1 Baseline)`), and `ADR-003-module-communication.md` (`Accepted (Phase 1 Baseline)`).
+- **Consolidated Prompt Log:** `docs/prompt-log.md` consolidating all 4 team members' entries in the Page-14 7-column schema.
+- **DevOps & Runtime Foundation:** Protected `main` branch, `.NET 10` modular monolith + `React` skeleton, `docker-compose.yml` (`PayLink.Api`, React/Nginx, Microsoft SQL Server), `mock-billers/` scaffolds, GitHub Actions CI, and operational notes (`docs/phase-1.md`, `docs/architecture.md`, `docs/infrastructure.md`).
 
-### 8.3 Handoff for Member 4 (Sayed) — Integration, QA & Prompt Log Lead
+### 8.3 Phase 2 Implementation Baseline
 
-- **Test Traceability:** Derive Phase 2 unit and integration test suites directly from the `Given / When / Then` Acceptance Criteria of `FR-1`–`FR-28` and the 8 Hard Cases (`HC-1`–`HC-8`) in Section 4.3, plus a k6/NBomber script targeting `NFR-2` (100 TPS for 1 minute).
-- **Prompt Log Consolidation (`PayLink/docs/prompt-log.md`):** Member 1 (Mohab Naser) has seeded the Requirements-stage entries using the exact 7-column schema from Page 14 of the Student Brief (superseding the empty template on `docs/phase1-architecture-diagrams`). Append Design (Zeyad Abdel-Monem), DevOps (Youssef), and QA (Sayed) entries and verify every entry aligns with `ADR-001`–`ADR-003` and the resolved decisions in Section 7.
+Phase 2 domain implementation, EF Core SQL Server migrations, mock-biller Compose wiring, event-driven evolution of `Notifications` and `Reconciliation`, ElectroCo API v2 adaptation (`NFR-4`), automated Hard Case (`HC-1`–`HC-8`) and `>= 70%` domain-coverage test suites (`NFR-6`), and `100 TPS` load testing (`NFR-2`) build directly on the finalized Phase 1 contracts above.

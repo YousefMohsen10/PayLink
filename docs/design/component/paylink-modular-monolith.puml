@@ -1,0 +1,348 @@
+@startuml
+title PayLink - Modular Monolith Component Diagram (.NET 10 / ADR-001..ADR-003)
+
+left to right direction
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam shadowing false
+
+skinparam component {
+    BackgroundColor #FFFFFF
+    BorderColor #455A64
+    FontColor #263238
+}
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #78909C
+    FontColor #263238
+}
+
+skinparam interface {
+    BackgroundColor #FFF8E1
+    BorderColor #B28704
+}
+
+' =========================================================
+' CLIENT LAYER
+' =========================================================
+
+package "Client Layer (src/Frontend)" {
+    component "React Frontend\n(Vite + Nginx Proxy)" as React
+}
+
+' =========================================================
+' INITIAL MODULAR MONOLITH DEPLOYMENT (.NET 10)
+' =========================================================
+
+node "PayLink - Single Modular Monolith Deployment (.NET 10)" as Monolith {
+
+    component "PayLink.Api\n(ASP.NET Core 10 Host)" as API {
+        component "REST Endpoints / Controllers\nJWT Auth & RBAC" as Controllers
+        component "Middleware\nValidation / Exception Handling" as Middleware
+        component "Dependency Injection\nComposition Root" as CompositionRoot
+    }
+
+    package "BuildingBlocks\n(Technical Primitives Only)" as BuildingBlocks {
+        component "Domain Primitives" as BBDomain
+        component "Application Primitives" as BBApp
+        component "Infrastructure Primitives" as BBInfra
+    }
+
+    package "AccountsWallet Module" as Accounts {
+        component "Domain" as AccDomain
+        component "Application" as AccApp
+        component "Infrastructure" as AccInfra
+
+        interface "IWalletOperations" as IWallet
+        interface "IAccountQueries" as IAccountQueries
+        interface "ILedgerOperations" as ILedger
+    }
+
+    package "BillerCatalog Module" as Catalog {
+        component "Domain" as CatDomain
+        component "Application" as CatApp
+        component "Infrastructure" as CatInfra
+
+        interface "IBillerCatalog" as IBillerCatalog
+        interface "IBillerServiceQueries" as IServiceQueries
+    }
+
+    package "PaymentProcessing Module" as Payments {
+        component "Domain" as PayDomain
+        component "Application" as PayApp
+        component "Infrastructure" as PayInfra
+
+        interface "IPaymentOperations" as IPayment
+        interface "IPaymentQueries" as IPaymentQueries
+    }
+
+    package "BillerIntegration Module" as Integration {
+        component "Domain" as IntDomain
+        component "Application" as IntApp
+        component "Infrastructure" as IntInfra
+
+        interface "IBillerGateway" as IBillerGateway
+        interface "IBillerCallbackHandler" as ICallbackHandler
+
+        component "BillerAdapterFactory" as AdapterFactory
+        component "ElectroCo Adapter\n(REST / JSON Sync)" as ElectroAdapter
+        component "AquaCo Adapter\n(SOAP / XML Sync)" as AquaAdapter
+        component "TopUpNet Adapter\n(REST / JSON Async)" as TopUpAdapter
+        component "NetCo Adapter\n(Optional Batch CSV)" as NetCoAdapter
+    }
+
+    package "FeesCommissions Module" as Fees {
+        component "Domain" as FeeDomain
+        component "Application" as FeeApp
+        component "Infrastructure" as FeeInfra
+
+        interface "IFeeCalculator" as IFeeCalculator
+        interface "ICommissionCalculator" as ICommissionCalculator
+    }
+
+    package "FraudChecks Module" as Fraud {
+        component "Domain" as FraudDomain
+        component "Application" as FraudApp
+        component "Infrastructure" as FraudInfra
+
+        interface "IFraudAssessment" as IFraudAssessment
+    }
+
+    package "Notifications Module" as Notifications {
+        component "Domain" as NotifDomain
+        component "Application" as NotifApp
+        component "Infrastructure" as NotifInfra
+
+        interface "INotificationSender" as INotificationSender
+        component "Notification Dispatcher\n(3-Retry Worker)" as Dispatcher
+    }
+
+    package "Reconciliation Module" as Reconciliation {
+        component "Domain" as ReconDomain
+        component "Application" as ReconApp
+        component "Infrastructure" as ReconInfra
+
+        interface "ISettlementProcessor" as ISettlementProcessor
+        interface "IAuditLogger" as IAuditLogger
+        component "Settlement File Importer" as SettlementImporter
+    }
+
+    database "Microsoft SQL Server\n(EF Core SQL Server, ADR-001)\nDECIMAL(18,2) | UTC DATETIME2" as Database
+
+    ' =====================================================
+    ' CLEAN ARCHITECTURE LAYERS WITHIN EACH MODULE
+    ' =====================================================
+
+    AccApp ..> AccDomain : uses
+    AccInfra ..> AccApp : implements ports
+    AccInfra ..> AccDomain : persists
+
+    CatApp ..> CatDomain : uses
+    CatInfra ..> CatApp : implements ports
+    CatInfra ..> CatDomain : persists
+
+    PayApp ..> PayDomain : uses
+    PayInfra ..> PayApp : implements ports
+    PayInfra ..> PayDomain : persists
+
+    IntApp ..> IntDomain : uses
+    IntInfra ..> IntApp : implements ports
+    IntInfra ..> IntDomain : supports
+
+    FeeApp ..> FeeDomain : uses
+    FeeInfra ..> FeeApp : implements ports
+    FeeInfra ..> FeeDomain : persists
+
+    FraudApp ..> FraudDomain : uses
+    FraudInfra ..> FraudApp : implements ports
+    FraudInfra ..> FraudDomain : persists
+
+    NotifApp ..> NotifDomain : uses
+    NotifInfra ..> NotifApp : implements ports
+    NotifInfra ..> NotifDomain : persists
+
+    ReconApp ..> ReconDomain : uses
+    ReconInfra ..> ReconApp : implements ports
+    ReconInfra ..> ReconDomain : persists
+
+    ' =====================================================
+    ' PUBLIC MODULE CONTRACTS (ADR-002 / ADR-003)
+    ' =====================================================
+
+    AccApp - IWallet
+    AccApp - IAccountQueries
+    AccApp - ILedger
+
+    CatApp - IBillerCatalog
+    CatApp - IServiceQueries
+
+    PayApp - IPayment
+    PayApp - IPaymentQueries
+
+    IntApp - IBillerGateway
+    IntApp - ICallbackHandler
+
+    FeeApp - IFeeCalculator
+    FeeApp - ICommissionCalculator
+
+    FraudApp - IFraudAssessment
+
+    NotifApp - INotificationSender
+
+    ReconApp - ISettlementProcessor
+    ReconApp - IAuditLogger
+
+    ' =====================================================
+    ' CROSS-MODULE COLLABORATION (PUBLIC CONTRACTS ONLY)
+    ' =====================================================
+
+    PayApp ..> IWallet : place / capture / release holds
+    PayApp ..> ILedger : verify ledger movements
+    PayApp ..> IBillerCatalog : validate biller & service
+    PayApp ..> IFeeCalculator : calculate fees & promos
+    PayApp ..> ICommissionCalculator : finalize 40% agent commission
+    PayApp ..> IFraudAssessment : run fraud rule chain
+    PayApp ..> IBillerGateway : inquire & submit bill payment
+    PayApp ..> INotificationSender : dispatch notifications\n(Phase 1 in-process)
+    PayApp ..> IAuditLogger : log payment & refund actions
+
+    AccApp ..> IAuditLogger : log wallet & KYC actions
+    CatApp ..> IAuditLogger : log biller catalog changes
+    FeeApp ..> IAuditLogger : log fee & promo config changes
+    FraudApp ..> IAuditLogger : log blocks & limit changes
+
+    IntApp ..> IPayment : deliver async callback /\nretry status outcomes
+    IntApp ..> IAuditLogger : log duplicate/rejected callbacks
+
+    ReconApp ..> IPaymentQueries : match settlement records
+    ReconApp ..> IPayment : resolve Unknown payments
+    ReconApp ..> ILedger : verify financial parity
+    SettlementImporter ..> ReconApp : feeds parsed settlement rows
+
+    Dispatcher ..> NotifApp : processes retries (max 3)
+
+    ' =====================================================
+    ' API HOST ROUTING
+    ' =====================================================
+
+    React --> Controllers : HTTPS / REST / JSON
+    Controllers --> Middleware
+    Middleware --> CompositionRoot
+
+    Controllers ..> IPayment : payment & refund endpoints
+    Controllers ..> IPaymentQueries : status & support lookup
+    Controllers ..> IWallet : wallet & top-up endpoints
+    Controllers ..> IAccountQueries : account & tier endpoints
+    Controllers ..> IBillerCatalog : admin catalog endpoints
+    Controllers ..> IServiceQueries : active biller discovery
+    Controllers ..> ICallbackHandler : TopUpNet webhook endpoint
+    Controllers ..> ISettlementProcessor : reconciliation & daily totals
+
+    ' =====================================================
+    ' INFRASTRUCTURE TO SQL SERVER
+    ' =====================================================
+
+    AccInfra --> Database : Accounts / Wallets / Holds /\nLedgerEntries (append-only)
+    CatInfra --> Database : Billers / BillerServices /\nRequiredFields
+    PayInfra --> Database : Payments / StateHistories /\nIdempotencyRecords / RefundRequests
+    FeeInfra --> Database : FeeConfigurations / Promotions /\nCommissions
+    FraudInfra --> Database : FraudConfigurations /\nVelocity & Block state
+    NotifInfra --> Database : Notifications / DeliveryAttempts
+    ReconInfra --> Database : ReconciliationReports /\nDiscrepancies / AuditLogs
+    IntInfra --> Database : Callback & Retry state
+
+    ' =====================================================
+    ' BILLER ADAPTERS (PROTOCOL ISOLATION - NFR-4 / HC-8)
+    ' =====================================================
+
+    IntApp ..> AdapterFactory : resolves IBillerAdapter
+    AdapterFactory ..> ElectroAdapter
+    AdapterFactory ..> AquaAdapter
+    AdapterFactory ..> TopUpAdapter
+    AdapterFactory ..> NetCoAdapter
+
+    ElectroAdapter ..> IntInfra
+    AquaAdapter ..> IntInfra
+    TopUpAdapter ..> IntInfra
+    NetCoAdapter ..> IntInfra
+}
+
+' =========================================================
+' EXTERNAL SYSTEMS
+' =========================================================
+
+cloud "External Biller Systems\n(mock-billers/ in dev & CI)" as ExternalBillers {
+    component "ElectroCo\nREST / JSON API" as ElectroCo
+    component "AquaCo\nSOAP / XML API" as AquaCo
+    component "TopUpNet\nAsync REST API" as TopUpNet
+    component "NetCo (Optional)\nBatch CSV Drop" as NetCo
+}
+
+component "Notification Provider\n(SMS / Push / Email)" as SmsPush
+
+ElectroAdapter --> ElectroCo : HTTPS / JSON (sync)
+AquaAdapter --> AquaCo : HTTP / SOAP XML (sync)
+TopUpAdapter --> TopUpNet : HTTPS / JSON (async submit)
+NetCoAdapter --> NetCo : Daily Batch CSV (Could)
+
+TopUpNet --> Controllers : Async webhook callback\nHTTPS / JSON (HMAC verified)
+
+Dispatcher --> SmsPush : SMS / Push / Email API
+
+' =========================================================
+' PHASE 2 - EVENT-DRIVEN EVOLUTION (ADR-003)
+' =========================================================
+
+package "Phase 2 - Event-Driven Evolution (Not Deployed in Phase 1)" as Phase2 #FFF8E1 {
+    queue "Message Broker\n(RabbitMQ / Kafka / ASB)" as Broker
+    component "Notification\nEvent Consumer" as NotificationConsumer
+    component "Reconciliation\nEvent Consumer" as ReconciliationConsumer
+
+    Broker ..> NotificationConsumer : PaymentCompleted /\nPaymentFailedRefunded
+    Broker ..> ReconciliationConsumer : PaymentCompleted /\nPaymentFailedRefunded
+}
+
+PayApp ..> Broker : publishes integration events\n[Phase 2]
+
+NotificationConsumer ..> INotificationSender : invokes public contract
+ReconciliationConsumer ..> ISettlementProcessor : invokes public contract
+
+' =========================================================
+' ARCHITECTURAL CONSTRAINTS & NOTES
+' =========================================================
+
+note right of Monolith
+    PHASE 1 DEPLOYMENT & BOUNDARY RULES (ADR-002, ADR-003)
+
+    - Single ASP.NET Core 10 host (PayLink.Api) + 8 isolated modules
+      matching PayLink.sln (Domain / Application / Infrastructure each)
+      plus BuildingBlocks (technical primitives only).
+    - ZERO direct module-to-module internal project references
+      (enforced automatically by PayLink.ArchitectureTests).
+    - All cross-module calls use explicit public contracts and
+      integration events only.
+    - Protocol changes (e.g., ElectroCo API v2 in Phase 2) or new
+      billers (HC-8) modify ONLY BillerIntegration + config (NFR-4).
+end note
+
+note bottom of Phase2
+    PHASE 2 EVOLUTION ONLY
+
+    Notifications and Reconciliation evolve to consume
+    payment lifecycle events asynchronously via a message
+    broker while keeping core transactional consistency
+    inside SQL Server (ADR-001, ADR-003).
+end note
+
+legend bottom
+    |= Symbol |= Meaning |
+    | --> | Runtime network / persistence communication |
+    | ..> | Compile-time dependency / public contract usage |
+    | - | Provided public module contract (lollipop) |
+    | Package | Logical module boundary (zero internal cross-refs) |
+    | Node | Single deployable runtime host |
+endlegend
+
+@enduml

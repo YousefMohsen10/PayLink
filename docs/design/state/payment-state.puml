@@ -1,0 +1,148 @@
+@startuml
+title PayLink - Payment Lifecycle State Machine Diagram (Section 2.5 Exact)
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam state {
+    BackgroundColor #F8F9FA
+    BorderColor #34495E
+    ArrowColor #34495E
+    FontColor #2C3E50
+    AttributeFontColor #34495E
+}
+skinparam defaultFontName Arial
+skinparam linetype ortho
+
+hide empty description
+
+' =====================================================
+' INITIAL STATE
+' =====================================================
+
+[*] --> Initiated
+
+' =====================================================
+' INITIATED
+' =====================================================
+
+state Initiated
+
+Initiated --> FundsHeld : 1. Fraud checks pass\nand wallet has sufficient funds
+
+Initiated --> Rejected : 2. Fraud check fails\nor insufficient wallet funds
+
+' =====================================================
+' FUNDS HELD
+' =====================================================
+
+state FundsHeld
+
+FundsHeld --> SentToBiller : 3. Payment request sent to biller
+
+' =====================================================
+' SENT TO BILLER
+' =====================================================
+
+state SentToBiller
+
+SentToBiller --> Completed : 4. Biller confirms payment
+
+SentToBiller --> Failed : 5. Biller refuses payment
+
+SentToBiller --> Unknown : 6. No answer within 10s\nlive-biller timeout
+
+note right of SentToBiller
+    Async Biller Ack (TopUpNet - AM-11):
+    - Initial synchronous "accepted" reply
+      sets externalAckReceived = true while
+      staying in SentToBiller (no 9th state).
+    - If callback does not arrive within 10s,
+      transitions SentToBiller -> Unknown.
+end note
+
+' =====================================================
+' UNKNOWN
+' =====================================================
+
+state Unknown
+
+Unknown --> Completed : 7. Biller later confirms via\ncallback, retry, or settlement file
+
+Unknown --> Failed : 8. Biller later refuses or\nreconciliation confirms no payment
+
+note right of Unknown
+    Strict Unknown Rules (FR-12, FR-13, FR-26):
+    - Wallet funds REMAIN HELD.
+    - NO automatic refund is permitted.
+    - Re-queried up to 3 times at 1, 5, and 15 min.
+    - If still unresolved after 3rd retry, waits
+      for nightly reconciliation settlement file.
+end note
+
+' =====================================================
+' FAILED
+' =====================================================
+
+state Failed
+
+Failed --> Refunded : 9. Held funds released\nback to payer wallet
+
+' =====================================================
+' FINAL (TERMINAL) STATES
+' =====================================================
+
+state Completed
+state Rejected
+state Refunded
+
+Completed --> [*]
+Rejected --> [*]
+Refunded --> [*]
+
+' =====================================================
+' LIFECYCLE INVARIANTS & BUSINESS RULES
+' =====================================================
+
+note bottom of Initiated
+    Entry state for every new payment.
+    Fraud chain (blocked, single bounds,
+    daily limit, velocity) and derived
+    availableBalance are checked before
+    placing any ledger hold.
+end note
+
+note bottom of FundsHeld
+    Total payable (billAmount + serviceFee)
+    is reserved via immutable PaymentHold
+    ledger entry before calling any biller.
+end note
+
+note bottom of Failed
+    Entered only upon confirmed biller
+    refusal (HC-3) or confirmed non-receipt
+    via retry/nightly reconciliation.
+    Transitions to Refunded ONLY after
+    HoldRelease ledger entry commits.
+end note
+
+note bottom of Completed
+    Terminal state (no outgoing transitions).
+    - Captures hold, credits FeeIncome, and
+      credits 40% AgentCommission (if Agent).
+    - Post-completion refunds (FR-27 / AM-08)
+      use a separate RefundRequest + Support
+      approval workflow without leaving Completed.
+end note
+
+note bottom of Rejected
+    Terminal state (no outgoing transitions).
+    Zero funds held; biller never called.
+end note
+
+note bottom of Refunded
+    Terminal state (no outgoing transitions).
+    Original held funds released back to
+    derived availableBalance; zero commission.
+end note
+
+@enduml

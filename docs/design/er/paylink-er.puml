@@ -1,0 +1,608 @@
+@startuml
+title PayLink - Microsoft SQL Server Entity Relationship Diagram (Phase 1 Final)
+subtitle 24 Normalized Tables | UNIQUEIDENTIFIER PK/FK | DECIMAL(18,2) | UTC DATETIME2 | Ledger-Derived Wallet Balances
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam entity {
+    BackgroundColor White
+    BorderColor #455A64
+    FontColor #263238
+}
+
+' =========================================================
+' MODULE 1: ACCOUNTS AND WALLET (5 TABLES)
+' =========================================================
+
+entity "Accounts" as Accounts {
+    * AccountId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * FullName : NVARCHAR(200)
+    * Email : NVARCHAR(256) <<UQ>>
+    * PhoneNumber : NVARCHAR(20) <<UQ>>
+    * PasswordHash : NVARCHAR(500)
+    * Role : NVARCHAR(30)
+    * VerificationTier : NVARCHAR(20)
+    * Status : NVARCHAR(20)
+    BlockedUntil : DATETIME2
+    BlockReason : NVARCHAR(500)
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+}
+
+entity "AgentProfiles" as AgentProfiles {
+    * AccountId : UNIQUEIDENTIFIER <<PK, FK>>
+    --
+    * AgentCode : NVARCHAR(50) <<UQ>>
+    * BusinessName : NVARCHAR(200)
+    * CommissionEligible : BIT
+    * CreatedAt : DATETIME2
+}
+
+entity "Wallets" as Wallets {
+    * WalletId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * AccountId : UNIQUEIDENTIFIER <<FK, UQ>>
+    * CurrencyCode : CHAR(3)
+    * Status : NVARCHAR(20)
+    * RowVersion : ROWVERSION
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+}
+
+entity "WalletHolds" as WalletHolds {
+    * WalletHoldId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * WalletId : UNIQUEIDENTIFIER <<FK>>
+    * PaymentId : UNIQUEIDENTIFIER <<FK>>
+    * Amount : DECIMAL(18,2)
+    * CurrencyCode : CHAR(3)
+    * Status : NVARCHAR(20)
+    * CreatedAt : DATETIME2
+    ReleasedAt : DATETIME2
+    CapturedAt : DATETIME2
+}
+
+entity "LedgerEntries" as LedgerEntries {
+    * LedgerEntryId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * WalletId : UNIQUEIDENTIFIER <<FK>>
+    PaymentId : UNIQUEIDENTIFIER <<FK>>
+    WalletHoldId : UNIQUEIDENTIFIER <<FK>>
+    RefundRequestId : UNIQUEIDENTIFIER <<FK>>
+    * EntryType : NVARCHAR(40)
+    * Direction : NVARCHAR(10)
+    * Amount : DECIMAL(18,2)
+    * CurrencyCode : CHAR(3)
+    * Reference : NVARCHAR(100) <<UQ>>
+    * Description : NVARCHAR(500)
+    * CreatedAt : DATETIME2
+}
+
+' =========================================================
+' MODULE 2: BILLER CATALOG (3 TABLES)
+' =========================================================
+
+entity "Billers" as Billers {
+    * BillerId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * BillerCode : NVARCHAR(50) <<UQ>>
+    * Name : NVARCHAR(200)
+    * Category : NVARCHAR(30)
+    * IntegrationType : NVARCHAR(30)
+    * AdapterKey : NVARCHAR(100)
+    * Status : NVARCHAR(20)
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+}
+
+entity "BillerServices" as BillerServices {
+    * BillerServiceId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * BillerId : UNIQUEIDENTIFIER <<FK>>
+    * ServiceCode : NVARCHAR(50)
+    * Name : NVARCHAR(200)
+    Description : NVARCHAR(500)
+    * MinimumAmount : DECIMAL(18,2)
+    * MaximumAmount : DECIMAL(18,2)
+    * SupportsInquiry : BIT
+    * IsActive : BIT
+    * CreatedAt : DATETIME2
+}
+
+entity "BillerRequiredFields" as BillerRequiredFields {
+    * BillerRequiredFieldId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * BillerServiceId : UNIQUEIDENTIFIER <<FK>>
+    * FieldCode : NVARCHAR(100)
+    * DisplayName : NVARCHAR(150)
+    * DataType : NVARCHAR(30)
+    * IsRequired : BIT
+    ValidationRegex : NVARCHAR(500)
+    * DisplayOrder : INT
+}
+
+' =========================================================
+' MODULE 3: PAYMENT PROCESSING (4 TABLES)
+' =========================================================
+
+entity "Payments" as Payments {
+    * PaymentId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * PayerAccountId : UNIQUEIDENTIFIER <<FK>>
+    AgentAccountId : UNIQUEIDENTIFIER <<FK>>
+    * WalletId : UNIQUEIDENTIFIER <<FK>>
+    * BillerServiceId : UNIQUEIDENTIFIER <<FK>>
+    FeeRuleId : UNIQUEIDENTIFIER <<FK>>
+    PromotionId : UNIQUEIDENTIFIER <<FK>>
+    * PaymentReference : NVARCHAR(100) <<UQ>>
+    BillerTransactionReference : NVARCHAR(150)
+    * BillAmount : DECIMAL(18,2)
+    * ServiceFee : DECIMAL(18,2)
+    * DiscountAmount : DECIMAL(18,2)
+    * TotalAmount : DECIMAL(18,2)
+    * CurrencyCode : CHAR(3)
+    * State : NVARCHAR(20)
+    * ExternalAckReceived : BIT
+    * RetryCount : INT
+    FailureReason : NVARCHAR(500)
+    * CreatedAt : DATETIME2
+    UpdatedAt : DATETIME2
+    CompletedAt : DATETIME2
+}
+
+entity "PaymentStateHistories" as PaymentStateHistories {
+    * HistoryId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * PaymentId : UNIQUEIDENTIFIER <<FK>>
+    PreviousState : NVARCHAR(20)
+    * NewState : NVARCHAR(20)
+    * Reason : NVARCHAR(500)
+    ActorId : UNIQUEIDENTIFIER <<FK>>
+    * ActorType : NVARCHAR(30)
+    * ChangedAt : DATETIME2
+}
+
+entity "IdempotencyRecords" as IdempotencyRecords {
+    * IdempotencyRecordId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * AccountId : UNIQUEIDENTIFIER <<FK>>
+    * IdempotencyKey : NVARCHAR(200)
+    * Operation : NVARCHAR(100)
+    PaymentId : UNIQUEIDENTIFIER <<FK>>
+    * RequestHash : CHAR(64)
+    ResponseStatusCode : INT
+    ResponseBody : NVARCHAR(MAX)
+    * CreatedAt : DATETIME2
+    * ExpiresAt : DATETIME2
+}
+
+entity "RefundRequests" as RefundRequests {
+    * RefundRequestId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * PaymentId : UNIQUEIDENTIFIER <<FK>>
+    * RequestedByAccountId : UNIQUEIDENTIFIER <<FK>>
+    ReviewedByAccountId : UNIQUEIDENTIFIER <<FK>>
+    * Amount : DECIMAL(18,2)
+    * CurrencyCode : CHAR(3)
+    * Reason : NVARCHAR(500)
+    ReviewNote : NVARCHAR(500)
+    * Status : NVARCHAR(20)
+    * CreatedAt : DATETIME2
+    ProcessedAt : DATETIME2
+}
+
+' =========================================================
+' MODULE 5: FEES AND COMMISSIONS (4 TABLES)
+' =========================================================
+
+entity "FeeRules" as FeeRules {
+    * FeeRuleId : UNIQUEIDENTIFIER <<PK>>
+    --
+    BillerServiceId : UNIQUEIDENTIFIER <<FK>>
+    * Name : NVARCHAR(150)
+    * FeeType : NVARCHAR(20)
+    FixedAmount : DECIMAL(18,2)
+    PercentageRate : DECIMAL(5,4)
+    MinimumFee : DECIMAL(18,2)
+    MaximumFee : DECIMAL(18,2)
+    * IsActive : BIT
+    * EffectiveFrom : DATETIME2
+    EffectiveTo : DATETIME2
+}
+
+entity "FeeTiers" as FeeTiers {
+    * FeeTierId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * FeeRuleId : UNIQUEIDENTIFIER <<FK>>
+    * MinimumAmount : DECIMAL(18,2)
+    MaximumAmount : DECIMAL(18,2)
+    * FeeAmount : DECIMAL(18,2)
+    PercentageRate : DECIMAL(5,4)
+}
+
+entity "Promotions" as Promotions {
+    * PromotionId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * BillerId : UNIQUEIDENTIFIER <<FK>>
+    * PromotionCode : NVARCHAR(50) <<UQ>>
+    * Name : NVARCHAR(150)
+    * FeeOverrideAmount : DECIMAL(18,2)
+    * StartsAt : DATETIME2
+    * EndsAt : DATETIME2
+    * IsActive : BIT
+}
+
+entity "Commissions" as Commissions {
+    * CommissionId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * PaymentId : UNIQUEIDENTIFIER <<FK, UQ>>
+    * AgentAccountId : UNIQUEIDENTIFIER <<FK>>
+    LedgerEntryId : UNIQUEIDENTIFIER <<FK>>
+    * CommissionRate : DECIMAL(5,4)
+    * Amount : DECIMAL(18,2)
+    * CurrencyCode : CHAR(3)
+    * Status : NVARCHAR(20)
+    * CreatedAt : DATETIME2
+    PaidAt : DATETIME2
+}
+
+' =========================================================
+' MODULE 6: FRAUD CHECKS (1 TABLE)
+' =========================================================
+
+entity "FraudConfigurations" as FraudConfigurations {
+    * FraudConfigId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * BasicDailyLimit : DECIMAL(18,2)
+    * VerifiedDailyLimit : DECIMAL(18,2)
+    * MinSinglePayment : DECIMAL(18,2)
+    * MaxSinglePayment : DECIMAL(18,2)
+    * VelocityMaxAttempts : INT
+    * VelocityWindowSeconds : INT
+    * VelocityBlockMinutes : INT
+    UpdatedByAccountId : UNIQUEIDENTIFIER <<FK>>
+    * UpdatedAt : DATETIME2
+}
+
+' =========================================================
+' MODULE 7: NOTIFICATIONS (2 TABLES)
+' =========================================================
+
+entity "Notifications" as Notifications {
+    * NotificationId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * AccountId : UNIQUEIDENTIFIER <<FK>>
+    PaymentId : UNIQUEIDENTIFIER <<FK>>
+    * NotificationType : NVARCHAR(50)
+    * Channel : NVARCHAR(20)
+    * Subject : NVARCHAR(200)
+    * Message : NVARCHAR(2000)
+    * Status : NVARCHAR(20)
+    * RetryCount : INT
+    LastError : NVARCHAR(1000)
+    * CreatedAt : DATETIME2
+    DeliveredAt : DATETIME2
+}
+
+entity "NotificationAttempts" as NotificationAttempts {
+    * NotificationAttemptId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * NotificationId : UNIQUEIDENTIFIER <<FK>>
+    * AttemptNumber : INT
+    * Status : NVARCHAR(20)
+    ProviderReference : NVARCHAR(150)
+    ErrorMessage : NVARCHAR(1000)
+    * AttemptedAt : DATETIME2
+    NextRetryAt : DATETIME2
+}
+
+' =========================================================
+' MODULE 8: RECONCILIATION AND AUDIT (5 TABLES)
+' =========================================================
+
+entity "SettlementFiles" as SettlementFiles {
+    * SettlementFileId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * BillerId : UNIQUEIDENTIFIER <<FK>>
+    * FileName : NVARCHAR(255)
+    * FileHash : CHAR(64)
+    * FileDate : DATE
+    * Status : NVARCHAR(20)
+    * ImportedAt : DATETIME2
+    ProcessedAt : DATETIME2
+}
+
+entity "SettlementRecords" as SettlementRecords {
+    * SettlementRecordId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * SettlementFileId : UNIQUEIDENTIFIER <<FK>>
+    PaymentId : UNIQUEIDENTIFIER <<FK>>
+    * ExternalTransactionReference : NVARCHAR(150)
+    * TransactionDate : DATETIME2
+    * Amount : DECIMAL(18,2)
+    * CurrencyCode : CHAR(3)
+    * RecordStatus : NVARCHAR(30)
+    * MatchStatus : NVARCHAR(30)
+    * DiscrepancyAmount : DECIMAL(18,2)
+}
+
+entity "ReconciliationReports" as ReconciliationReports {
+    * ReconciliationReportId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * SettlementFileId : UNIQUEIDENTIFIER <<FK, UQ>>
+    * BillerId : UNIQUEIDENTIFIER <<FK>>
+    * ReportDate : DATE
+    * TotalRecords : INT
+    * MatchedRecords : INT
+    * UnmatchedRecords : INT
+    * DiscrepancyRecords : INT
+    * TotalSettlementAmount : DECIMAL(18,2)
+    * TotalDiscrepancyAmount : DECIMAL(18,2)
+    * Status : NVARCHAR(20)
+    * GeneratedAt : DATETIME2
+}
+
+entity "ReconciliationDiscrepancies" as ReconciliationDiscrepancies {
+    * DiscrepancyId : UNIQUEIDENTIFIER <<PK>>
+    --
+    * ReconciliationReportId : UNIQUEIDENTIFIER <<FK>>
+    PaymentId : UNIQUEIDENTIFIER <<FK>>
+    * ExternalReference : NVARCHAR(150)
+    * DiscrepancyType : NVARCHAR(50)
+    * ExpectedAmount : DECIMAL(18,2)
+    * ActualAmount : DECIMAL(18,2)
+    * CurrencyCode : CHAR(3)
+    * Severity : NVARCHAR(20)
+    * Status : NVARCHAR(20)
+    ResolutionNote : NVARCHAR(1000)
+    * DetectedAt : DATETIME2
+    ResolvedAt : DATETIME2
+}
+
+entity "AuditLogs" as AuditLogs {
+    * AuditLogId : UNIQUEIDENTIFIER <<PK>>
+    --
+    ActorAccountId : UNIQUEIDENTIFIER <<FK>>
+    * ActorRole : NVARCHAR(30)
+    * Action : NVARCHAR(150)
+    * Reason : NVARCHAR(500)
+    * EntityType : NVARCHAR(100)
+    * EntityReference : NVARCHAR(150)
+    Amount : DECIMAL(18,2)
+    OldValues : NVARCHAR(MAX)
+    NewValues : NVARCHAR(MAX)
+    IpAddress : NVARCHAR(45)
+    * OccurredAt : DATETIME2
+}
+
+' =========================================================
+' RELATIONSHIPS - ACCOUNTS AND WALLET
+' =========================================================
+
+Accounts ||--o| AgentProfiles : "agent profile"
+Accounts ||--o| Wallets : "owns"
+Wallets ||--o{ LedgerEntries : "records immutable"
+Wallets ||--o{ WalletHolds : "places holds"
+WalletHolds o|--o{ LedgerEntries : "hold movements"
+
+' =========================================================
+' RELATIONSHIPS - BILLER CATALOG
+' =========================================================
+
+Billers ||--o{ BillerServices : "offers"
+BillerServices ||--o{ BillerRequiredFields : "defines inputs"
+
+' =========================================================
+' RELATIONSHIPS - PAYMENT PROCESSING
+' =========================================================
+
+Accounts ||--o{ Payments : "payer initiates"
+Accounts o|--o{ Payments : "agent originates (FR-17)"
+Wallets ||--o{ Payments : "funds"
+BillerServices ||--o{ Payments : "used by"
+Payments ||--|{ PaymentStateHistories : "logs transitions"
+Accounts o|--o{ PaymentStateHistories : "changed by"
+Payments o|--o{ LedgerEntries : "financial movements"
+Payments ||--o{ WalletHolds : "reserves funds"
+Accounts ||--o{ IdempotencyRecords : "scopes key"
+Payments o|--o| IdempotencyRecords : "result of"
+Payments ||--o{ RefundRequests : "post-completion refund"
+Accounts ||--o{ RefundRequests : "requests"
+Accounts o|--o{ RefundRequests : "reviews"
+RefundRequests o|--o{ LedgerEntries : "compensating entries"
+
+' =========================================================
+' RELATIONSHIPS - FEES AND COMMISSIONS
+' =========================================================
+
+BillerServices o|--o{ FeeRules : "has pricing rules"
+FeeRules ||--o{ FeeTiers : "defines tiers"
+FeeRules o|--o{ Payments : "applied to"
+Billers ||--o{ Promotions : "eligible for promo"
+Promotions o|--o{ Payments : "applied to"
+Payments ||--o| Commissions : "generates on Completed"
+Accounts ||--o{ Commissions : "agent earns (40%)"
+LedgerEntries o|--o| Commissions : "credits payout"
+
+' =========================================================
+' RELATIONSHIPS - FRAUD CHECKS
+' =========================================================
+
+Accounts o|--o{ FraudConfigurations : "admin updates"
+
+' =========================================================
+' RELATIONSHIPS - NOTIFICATIONS
+' =========================================================
+
+Accounts ||--o{ Notifications : "receives"
+Payments o|--o{ Notifications : "triggers"
+Notifications ||--o{ NotificationAttempts : "retry attempts"
+
+' =========================================================
+' RELATIONSHIPS - RECONCILIATION AND AUDIT
+' =========================================================
+
+Billers ||--o{ SettlementFiles : "provides nightly"
+SettlementFiles ||--o{ SettlementRecords : "contains"
+Payments o|--o{ SettlementRecords : "matched to"
+SettlementFiles ||--o| ReconciliationReports : "reported by"
+Billers ||--o{ ReconciliationReports : "reconciled for"
+ReconciliationReports ||--o{ ReconciliationDiscrepancies : "flags"
+Payments o|--o{ ReconciliationDiscrepancies : "disputed payment"
+Accounts o|--o{ AuditLogs : "performs (Who)"
+
+' =========================================================
+' SQL SERVER CONSTRAINTS, INDEXES & INTEGRITY NOTES
+' =========================================================
+
+note right of Accounts
+    Domain & SQL Server Constraints:
+    - Role IN ('Customer', 'Agent',
+      'Administrator', 'SupportEmployee')
+    - VerificationTier IN ('Basic', 'Verified')
+      (Basic = 5,000 EGP/day; Verified = 30,000 EGP/day)
+    - Status IN ('Active', 'Blocked', 'Closed')
+    - BlockedUntil & BlockReason support FR-19
+      (10-min velocity block) and FR-21 (Support block).
+    - Admin & Support accounts need no Wallet row.
+end note
+
+note right of Wallets
+    LEDGER-DERIVED BALANCES (FR-5 & HC-4):
+    - NO mutable AvailableBalance or HeldBalance
+      columns exist on Wallets!
+    - Available and Held balances are strictly
+      computed from append-only LedgerEntries
+      (and active WalletHolds).
+    - UNIQUE(AccountId).
+    - RowVersion (ROWVERSION) + SQL Server
+      transactional row locking (UPDLOCK/HOLDLOCK)
+      serialize concurrent holds so available
+      balance can NEVER go negative (HC-4).
+end note
+
+note right of LedgerEntries
+    Immutable Financial Ledger (ADR-001 & FR-5):
+    - Append-only: NO UPDATE or DELETE permitted.
+    - All money columns are DECIMAL(18,2) with
+      C# MidpointRounding.AwayFromZero.
+    - CHECK(Amount > 0).
+    - Direction IN ('Credit', 'Debit').
+    - EntryType IN ('TopUpCard', 'TopUpAgentCash',
+      'PaymentHold', 'PaymentCapture', 'HoldRelease',
+      'FeeIncome', 'AgentCommission', 'RefundCompensation').
+    - RefundRequestId links FR-27 compensating rows.
+    - Index: IX_LedgerEntries_WalletId_CreatedAt.
+end note
+
+note right of BillerServices
+    Constraints:
+    - UNIQUE(BillerId, ServiceCode)
+    - CHECK(MinimumAmount >= 5.00
+      AND MinimumAmount <= MaximumAmount)
+    - SupportsInquiry distinguishes live lookup
+      (ElectroCo, AquaCo) from user-entered amounts
+      (TopUpNet) and batch CSV (NetCo).
+end note
+
+note right of Payments
+    Payment Lifecycle & Financial Snapshots (§2.5):
+    - State IN ('Initiated', 'FundsHeld', 'Rejected',
+      'SentToBiller', 'Completed', 'Failed',
+      'Unknown', 'Refunded').
+    - Terminal: Completed, Rejected, Refunded.
+    - ExternalAckReceived records TopUpNet "accepted"
+      reply without adding a 9th state (AM-11).
+    - RetryCount tracks 0..3 retries (1, 5, 15 min).
+    - CHECK(BillAmount > 0 AND ServiceFee >= 0
+      AND DiscountAmount >= 0 AND TotalAmount >= 0).
+    - Filtered unique index on (BillerServiceId,
+      BillerTransactionReference) WHERE NOT NULL.
+end note
+
+note right of PaymentStateHistories
+    Append-Only State Audit (FR-11):
+    - Records every legal transition with
+      PreviousState, NewState, Reason,
+      ActorId (nullable for SYSTEM/Webhook),
+      ActorType, and UTC ChangedAt (DATETIME2).
+    - Index: IX_PaymentStateHistories_PaymentId_ChangedAt.
+end note
+
+note right of IdempotencyRecords
+    Idempotency Contract (ADR-001, FR-10, AM-09):
+    - UNIQUE(AccountId, IdempotencyKey).
+    - RequestHash stores SHA-256 hex digest (CHAR(64)).
+    - Filtered unique index on PaymentId WHERE NOT NULL.
+    - Same key + same RequestHash -> return stored result.
+    - Same key + different RequestHash -> 409 Conflict.
+    - Configurable 24-hour retention via ExpiresAt.
+end note
+
+note right of RefundRequests
+    Post-Completion Refunds (FR-27 & AM-08):
+    - Separate workflow for Completed payments;
+      terminal Payment.State remains 'Completed'.
+    - Status IN ('Pending', 'Approved', 'Rejected').
+    - Filtered unique index preventing multiple
+      Pending/Approved requests per PaymentId.
+    - Support approval appends RefundCompensation
+      rows in LedgerEntries + AuditLogs entry.
+end note
+
+note right of Promotions
+    Single-Biller Promotion Rule (§2.6 & FR-16):
+    - BillerId ties promotion to ONE chosen biller.
+    - FeeOverrideAmount = 0.00 EGP while active
+      (StartsAt <= UtcNow <= EndsAt).
+    - Application + filtered unique index prevent
+      overlapping active promotions across billers.
+end note
+
+note right of FraudConfigurations
+    Runtime Fraud & Limit Config (FR-18, FR-19, FR-24):
+    - Default: BasicDailyLimit = 5000.00,
+      VerifiedDailyLimit = 30000.00,
+      MinSinglePayment = 5.00, MaxSinglePayment = 10000.00,
+      VelocityMaxAttempts = 5, VelocityWindowSeconds = 60,
+      VelocityBlockMinutes = 10.
+    - Maps to Domain FraudConfiguration
+      (SinglePaymentMin/Max, VelocityThreshold).
+    - Daily cutoffs computed in Africa/Cairo timezone.
+end note
+
+note right of Notifications
+    Async Delivery & Retry Policy (FR-22, FR-23, HC-5):
+    - Channel IN ('SMS', 'Push', 'Email').
+    - Status IN ('Pending', 'Delivered',
+      'Retrying', 'Undelivered').
+    - Retried up to 3 times (RetryCount <= 3),
+      then marked 'Undelivered' with LastError.
+    - UNIQUE(NotificationId, AttemptNumber) on
+      NotificationAttempts.
+end note
+
+note right of ReconciliationDiscrepancies
+    Nightly Reconciliation & HC-7 (FR-26):
+    - Flags BillerSettledPayLinkFailed (HC-7),
+      PayLinkCompletedMissingInBiller, AmountMismatch,
+      StatusMismatch, and DuplicateTransaction.
+    - SettlementFiles enforces UNIQUE(BillerId, FileHash)
+      and UNIQUE(BillerId, FileName).
+    - SettlementRecords enforces
+      UNIQUE(SettlementFileId, ExternalTransactionReference).
+end note
+
+note right of AuditLogs
+    Immutable Compliance Audit Log (FR-25 & NFR-5):
+    - Append-only: NO UPDATE or DELETE allowed.
+    - Captures Who (ActorAccountId + ActorRole/SYSTEM),
+      When (OccurredAt UTC DATETIME2), Why (Action +
+      Reason), EntityType, EntityReference, Amount
+      (DECIMAL(18,2)), OldValues, and NewValues.
+    - Index: IX_AuditLogs_OccurredAt, IX_AuditLogs_Entity.
+end note
+
+@enduml
