@@ -1,0 +1,222 @@
+@startuml
+title PayLink - Automatic Hold Release & Refund for a Failed Payment (Sequence Diagram)
+
+autonumber
+hide footbox
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 18
+skinparam BoxPadding 10
+skinparam maxMessageSize 110
+
+skinparam sequence {
+    ArrowColor #34495E
+    LifeLineBorderColor #7F8C8D
+    LifeLineBackgroundColor #FFFFFF
+    ParticipantBorderColor #34495E
+    ParticipantBackgroundColor #F8F9FA
+    ActorBorderColor #34495E
+    ActorBackgroundColor #FFFFFF
+    GroupBorderColor #34495E
+    GroupBackgroundColor #F8F9FA
+}
+
+participant "External Biller\n(AquaCo / TopUpNet /\nElectroCo)" as Biller
+
+box "PayLink - Modular Monolith"
+    participant "Biller Integration\nModule" as Integration
+    participant "Reconciliation\nModule" as Recon
+    participant "Payment Processing\nModule" as Payment
+    participant "Accounts & Wallet\nModule" as Wallet
+    participant "Audit Log\n(Cross-Cutting)" as Audit
+    participant "Notifications\nModule" as Notifications
+end box
+
+actor "Customer / Agent\n(Payer)" as Payer
+
+' =====================================================
+' 1. SYSTEM TRIGGERS FOR FAILED PAYMENT (NO MANUAL CUSTOMER REFUND CALL)
+' =====================================================
+
+note over Biller, Payer
+    Per Section 2.5, FR-12, and HC-3, releasing a wallet hold for a Failed
+    payment is an AUTOMATIC system workflow — NOT a manual customer
+    POST /api/payments/{id}/refund request. It is triggered exclusively by
+    one of the two legal transitions into Failed:
+      Trigger A: Biller refusal (SentToBiller -> Failed, e.g., AquaCo error code or TopUpNet "failed" callback)
+      Trigger B: Retry query or nightly reconciliation confirms non-receipt (Unknown -> Failed)
+end note
+
+alt Trigger A: Biller Refusal (HC-3, FR-12, FR-14)
+
+    Biller -> Integration : Sync refusal error code (e.g., AquaCo SOAP fault)\nOR async TopUpNet "failed" webhook callback
+    activate Integration
+    Integration -> Payment : HandleConfirmedFailure(paymentId, errorCode,\nfailureReason, source = BillerRefusal)
+    deactivate Integration
+
+else Trigger B: Retry Query or Nightly Reconciliation Confirms Non-Receipt (FR-13, FR-26)
+
+    Recon -> Payment : HandleConfirmedFailure(paymentId, settlementRef,\nfailureReason = "Confirmed absent in settlement file",\nsource = NightlyReconciliation)
+
+end
+
+activate Payment
+
+' =====================================================
+' 2. PAYMENT STATE & IDEMPOTENCY GUARDS
+' =====================================================
+
+Payment -> Payment : Load Payment & inspect current state
+
+alt Payment status = Unknown (outcome NOT confirmed failed)
+
+    Payment -> Payment : Guard blocks hold release\nKeep status = Unknown; funds remain held
+    note right of Payment
+        Strict Section 2.5 / FR-12 invariant:
+        Unknown payments are NEVER auto-refunded
+        without confirmed biller refusal or nightly
+        reconciliation non-receipt.
+    end note
+
+else Payment status = Refunded (duplicate refusal / callback trigger)
+
+    Payment -> Audit : RecordAuditLog(DuplicateFailureTriggerIgnored,\nSYSTEM, utcNow, paymentRef) [FR-25]
+    activate Audit
+    Audit --> Payment : Logged
+    deactivate Audit
+    Payment -> Payment : Idempotent no-op\n(no duplicate HoldRelease ledger entry or notification)
+
+else Payment status = Completed (terminal state)
+
+    Payment -> Audit : RecordAuditLog(InvalidRefundOnCompletedBlocked,\nSYSTEM, utcNow, paymentRef) [FR-25]
+    activate Audit
+    Audit --> Payment : Logged
+    deactivate Audit
+    Payment -> Payment : Reject failed-payment release\n(Completed is terminal; flag HC-7 discrepancy if from settlement)
+
+else Payment status = SentToBiller or Unknown (with confirmed failure)
+
+    ' =================================================
+    ' 3. TRANSITION TO FAILED & ATOMIC HOLD RELEASE
+    ' =================================================
+
+    Payment -> Payment : Transition SentToBiller/Unknown -> Failed\n+ append PaymentStateHistory(reason, source, utcNow)
+
+    group Atomic SQL Server Transaction (Hold Release + Audit + Failed -> Refunded)
+
+        Payment -> Wallet : ReleaseHold(paymentId, failureReason)
+        activate Wallet
+
+        Wallet -> Wallet : Acquire SQL Server row lock / RowVersion on Wallet\nLookup active WalletHold for paymentId
+
+        opt Active WalletHold found & valid
+            Wallet -> Wallet : Append immutable LedgerEntry\n(Type = HoldRelease, +totalAmount DECIMAL(18,2))\n[Derived availableBalance restored; no balance column overwrite]
+
+            Wallet -> Wallet : Mark WalletHold.Status = Released\n(ReleasedAt = utcNow)
+
+            Wallet -> Audit : RecordAuditLog(HoldRelease, SYSTEM,\nutcNow, paymentRef, totalAmount, failureReason) [FR-25]
+            activate Audit
+            Audit --> Wallet : Audit entry persisted
+            deactivate Audit
+        end
+
+        Wallet --> Payment : ReleaseResult (Released(holdId, ledgerEntryId) | Failed)
+        deactivate Wallet
+
+        alt Hold successfully released
+
+            ' -----------------------------------------
+            ' 4. TRANSITION FAILED -> REFUNDED (TERMINAL)
+            ' -----------------------------------------
+
+            Payment -> Payment : Transition Failed -> Refunded (terminal)\n+ append PaymentStateHistory("Wallet hold released", utcNow)
+
+            Payment -> Audit : RecordAuditLog(PaymentRefunded, SYSTEM,\nutcNow, paymentRef, failureReason) [FR-25]
+            activate Audit
+            Audit --> Payment : Audit entry persisted
+            deactivate Audit
+
+            note right of Payment
+                Refunded means the original held amount
+                (billAmount + serviceFee) was released back
+                to derived availableBalance via HoldRelease.
+                - Zero agent commission is credited (FR-17).
+                - Refunded is strictly terminal.
+            end note
+
+            ' -----------------------------------------
+            ' 5. POST-COMMIT ASYNC FAILURE NOTIFICATIONS (FR-22, FR-23, HC-3)
+            ' -----------------------------------------
+
+            Payment -->> Notifications : Publish PaymentFailedRefunded event\n(paymentRef, biller, failureReason, totalAmount)
+            activate Notifications
+
+            par SMS failure notification
+                Notifications -> Payer : Dispatch SMS\n("Payment failed: <clear reason>. Held funds released.")
+            else Push failure notification
+                Notifications -> Payer : Dispatch Push notification\n("Payment failed: <clear reason>. Held funds released.")
+            end
+
+            opt Notification provider unavailable (FR-23, HC-5)
+                Notifications -> Notifications : Retry delivery up to 3 times;\nthen mark Status = Undelivered
+                note right of Notifications
+                    Notification delivery failure NEVER
+                    reverts the committed HoldRelease
+                    or terminal Refunded payment state.
+                end note
+            end
+
+            deactivate Notifications
+
+        else Hold missing / already released / DB failure
+
+            Payment -> Payment : Rollback transaction & keep status = Failed\n(do NOT transition to Refunded)
+            Payment -> Audit : RecordAuditLog(HoldReleaseFailed, SYSTEM,\nutcNow, paymentRef, errorDetails) [FR-25]
+            activate Audit
+            Audit --> Payment : Logged for recovery retry / ops alert
+            deactivate Audit
+
+            note right of Payment
+                Safety invariant:
+                Never transition Failed -> Refunded unless
+                the HoldRelease ledger entry commits atomically.
+            end note
+
+        end
+
+    end
+
+end
+
+deactivate Payment
+opt Trigger A originated from async TopUpNet webhook callback
+    Payment --> Integration : Callback handled
+    activate Integration
+    Integration --> Biller : Acknowledge callback (HTTP 200 OK)
+    deactivate Integration
+end
+
+' =====================================================
+' CLARIFICATION ON FR-27 POST-COMPLETION REFUNDS
+' =====================================================
+
+note over Payment, Wallet
+    Separation from Post-Completion Customer Refund Requests (FR-27 / AM-08):
+    Customer-initiated refunds for an already Completed payment are handled by a
+    separate RefundRequest entity (Pending -> Approved / Rejected) reviewed by a
+    Support Employee. Approving a RefundRequest appends compensating ledger entries
+    (LedgerEntryType = RefundCompensation) and logs an AuditLog WITHOUT mutating
+    the original terminal Completed payment state.
+end note
+
+legend bottom
+    |= Symbol |= Meaning |
+    | -> | Synchronous call |
+    | --> | Synchronous return |
+    | -->> | Asynchronous domain/integration event |
+    | alt / opt / par / group | Combined fragments |
+endlegend
+
+@enduml

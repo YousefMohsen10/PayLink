@@ -1,0 +1,279 @@
+@startuml
+title PayLink - Use Case Diagram (Phase 1 Final)
+
+left to right direction
+
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam usecase {
+    BackgroundColor #F8F9FA
+    BorderColor #34495E
+    ArrowColor #34495E
+}
+skinparam rectangle {
+    BorderColor #2C3E50
+    BackgroundColor #FFFFFF
+}
+skinparam defaultFontName Arial
+skinparam linetype ortho
+
+' =====================================================
+' PRIMARY ACTORS (LEFT)
+' =====================================================
+
+actor "Customer" as Customer
+actor "Basic Customer\n(5,000 EGP/day)" as BasicCustomer
+actor "Verified Customer\n(30,000 EGP/day)" as VerifiedCustomer
+
+BasicCustomer -|> Customer
+VerifiedCustomer -|> Customer
+
+actor "Agent" as Agent
+actor "System Administrator" as Admin
+actor "Support Employee" as Support
+
+' =====================================================
+' SECONDARY / EXTERNAL ACTORS (RIGHT)
+' =====================================================
+
+actor "External Biller" as Biller
+actor "Notification Provider\n(SMS / Push / Email)" as NotificationProvider
+
+' =====================================================
+' PAYLINK SYSTEM BOUNDARY
+' =====================================================
+
+rectangle "PayLink System" {
+
+    ' -------------------------------------------------
+    ' 1. Customer Services
+    ' -------------------------------------------------
+
+    package "Customer Services" {
+
+        usecase "Register and Login\n(FR-1)" as UC_Auth
+
+        usecase "View Wallet Available &\nHeld Balance (FR-3)" as UC_Balance
+
+        usecase "View Transaction\nHistory (FR-3)" as UC_History
+
+        usecase "Top Up Wallet via\nSimulated Card (FR-4)" as UC_TopUp
+
+        usecase "Browse Active Billers &\nRequired Fields (FR-7)" as UC_Browse
+
+        usecase "Inquire About a Bill\n(FR-8)" as UC_Inquiry
+
+        usecase "Preview Payment Fee &\nTotal (FR-8, FR-16)" as UC_Fee
+
+        usecase "Pay a Utility Bill\nfrom Wallet (FR-9 - FR-12)" as UC_Pay
+
+        usecase "View Payment Status\n(FR-11, FR-13)" as UC_Status
+
+        usecase "Receive SMS / Push\nNotifications (FR-22)" as UC_ReceiveNotifications
+
+        usecase "Submit Refund Request on\nCompleted Payment (FR-27)" as UC_Refund
+    }
+
+    ' -------------------------------------------------
+    ' 2. Agent Services
+    ' -------------------------------------------------
+
+    package "Agent Services" {
+
+        usecase "Authenticate as Agent\n(FR-1, FR-17)" as UC_AgentLogin
+
+        usecase "Pay a Bill on Behalf of\nCustomer (FR-17)" as UC_AgentPay
+
+        usecase "Top Up Customer Wallet\nvia Cash (FR-4)" as UC_AgentCashTopUp
+
+        usecase "View Wallet & Commission\nHistory (FR-3, FR-17)" as UC_Commission
+    }
+
+    ' -------------------------------------------------
+    ' 3. Administration
+    ' -------------------------------------------------
+
+    package "Administration" {
+
+        usecase "Upgrade Customer to\nVerified Tier (FR-2)" as UC_UpgradeTier
+
+        usecase "Manage Billers\n(FR-6)" as UC_ManageBillers
+
+        usecase "Manage Biller Services\n& Input Schemas (FR-6)" as UC_ManageServices
+
+        usecase "Enable or Disable\nBillers (FR-6)" as UC_ToggleBillers
+
+        usecase "Configure Fees, Promotions\n& Limits (FR-16, FR-24)" as UC_ManageFees
+
+        usecase "View Daily Totals\nReport (FR-28)" as UC_DailyTotals
+
+        usecase "View Immutable Audit\nLogs (FR-25)" as UC_AuditLogs
+    }
+
+    ' -------------------------------------------------
+    ' 4. Support Operations
+    ' -------------------------------------------------
+
+    package "Support Operations" {
+
+        usecase "Search Payment by Reference\n& Full History (FR-20)" as UC_SearchPayment
+
+        usecase "Block or Unblock\nAccount (FR-21)" as UC_BlockAccount
+
+        usecase "Review Nightly Reconciliation\nReport (FR-26)" as UC_ReconReport
+
+        usecase "Review & Approve Eligible\nRefund Requests (FR-27)" as UC_ApproveRefund
+    }
+
+    ' -------------------------------------------------
+    ' 5. External Integrations
+    ' -------------------------------------------------
+
+    package "External Integrations" {
+
+        usecase "Process Bill Payment via\nBiller Adapter (FR-15)" as UC_ProcessPayment
+
+        usecase "Handle Async Callback or\nRetry Status Query (FR-13, FR-14)" as UC_Confirmation
+
+        usecase "Ingest Nightly Biller\nSettlement File (FR-26)" as UC_SettlementImport
+
+        usecase "Dispatch SMS / Push / Email\nNotification (FR-22, FR-23)" as UC_SendNotification
+    }
+}
+
+' =====================================================
+' PRIMARY ACTOR -> USE CASE ASSOCIATIONS
+' =====================================================
+
+' Customer (inherited by Basic & Verified Customers)
+Customer --> UC_Auth
+Customer --> UC_Balance
+Customer --> UC_History
+Customer --> UC_TopUp
+Customer --> UC_Browse
+Customer --> UC_Inquiry
+Customer --> UC_Fee
+Customer --> UC_Pay
+Customer --> UC_Status
+Customer --> UC_ReceiveNotifications
+Customer --> UC_Refund
+
+' Agent
+Agent --> UC_AgentLogin
+Agent --> UC_AgentPay
+Agent --> UC_AgentCashTopUp
+Agent --> UC_Commission
+Agent --> UC_Browse
+Agent --> UC_Inquiry
+
+' System Administrator
+Admin --> UC_UpgradeTier
+Admin --> UC_ManageBillers
+Admin --> UC_ManageServices
+Admin --> UC_ToggleBillers
+Admin --> UC_ManageFees
+Admin --> UC_DailyTotals
+Admin --> UC_AuditLogs
+
+' Support Employee
+Support --> UC_SearchPayment
+Support --> UC_BlockAccount
+Support --> UC_ReconReport
+Support --> UC_ApproveRefund
+
+' =====================================================
+' USE CASE -> SECONDARY / EXTERNAL ACTOR ASSOCIATIONS
+' =====================================================
+
+UC_Inquiry --> Biller
+UC_ProcessPayment --> Biller
+UC_Confirmation --> Biller
+UC_SettlementImport --> Biller
+UC_SendNotification --> NotificationProvider
+
+' =====================================================
+' UML USE CASE RELATIONSHIPS (STRICT <<include>> / <<extend>>)
+' =====================================================
+
+' Inquiry previews fee and grand total (FR-8)
+UC_Inquiry ..> UC_Fee : <<include>>
+
+' Customer & Agent bill payments always compute fees and process through biller adapter
+UC_Pay ..> UC_Fee : <<include>>
+UC_Pay ..> UC_ProcessPayment : <<include>>
+
+UC_AgentPay ..> UC_Fee : <<include>>
+UC_AgentPay ..> UC_ProcessPayment : <<include>>
+
+' Async callbacks (TopUpNet) and 1/5/15-min timeout retries optionally extend bill payment processing
+UC_Confirmation ..> UC_ProcessPayment : <<extend>>
+
+' Terminal payment outcomes (Completed / Refunded) dispatch notifications (FR-22)
+UC_ProcessPayment ..> UC_SendNotification : <<include>>
+
+' Receiving notifications depends on PayLink dispatching via Notification Provider
+UC_ReceiveNotifications ..> UC_SendNotification : <<include>>
+
+' Support reconciliation review includes ingesting nightly biller settlement files (FR-26)
+UC_ReconReport ..> UC_SettlementImport : <<include>>
+
+' Support review & approval optionally extends a customer's post-completion refund request (FR-27)
+UC_ApproveRefund ..> UC_Refund : <<extend>>
+
+' =====================================================
+' DOMAIN NOTES & ALIGNMENT RULES
+' =====================================================
+
+note bottom of Customer
+  Verification Tiers (FR-1, FR-2, FR-18):
+  - Basic Customer: 5,000.00 EGP/day limit
+  - Verified Customer: 30,000.00 EGP/day limit
+  Daily and single-payment limits (5.00 - 10,000.00 EGP)
+  apply strictly to bill amount only (excluding service fee)
+  on an Africa/Cairo calendar day.
+  Velocity rule (FR-19): >5 attempts in 60s -> 10-min block.
+end note
+
+note bottom of UC_TopUp
+  Wallet Top-Up Funding Sources (FR-4, FR-5):
+  - Customer self-service via simulated payment card (TopUpCard)
+  - Retail Agent cash deposit into customer wallet (TopUpAgentCash)
+  All wallet balances are strictly derived from immutable
+  append-only LedgerEntries (never overwriting balance columns).
+end note
+
+note bottom of UC_AgentPay
+  Agent Payment & Commission Rules (FR-17):
+  - Debited from Agent's own wallet (billAmount + serviceFee).
+  - Agent earns 40% of serviceFee credited ONLY when
+    payment transitions to Completed (0.00 EGP under 0-fee promos).
+end note
+
+note bottom of UC_Refund
+  Post-Completion vs Failed-Payment Refunds (FR-12, FR-27):
+  - Failed payments automatically release held funds
+    (Failed -> Refunded) with zero customer action.
+  - Completed is a terminal state; customer refund requests
+    create a separate RefundRequest requiring Support approval
+    and compensating ledger entries (RefundCompensation).
+end note
+
+note bottom of UC_ProcessPayment
+  External Biller Integration Adapters (FR-15):
+  - ElectroCo (Must): REST/JSON, synchronous (<1s)
+  - AquaCo (Must): SOAP/XML over HTTP, synchronous (2-4s)
+  - TopUpNet (Must): REST/JSON, async "accepted" + callback
+  - NetCo (Optional / Could): Daily batch CSV file
+  Wallet holds, ledger entries, idempotency, fraud checks,
+  and audit logs (FR-25) are internal PayLink responsibilities.
+end note
+
+note bottom of UC_SendNotification
+  Fault-Tolerant Notifications (FR-22, FR-23, HC-5):
+  Dispatched asynchronously via SMS / Push / Email.
+  Failed attempts retry up to 3 times then mark Undelivered;
+  delivery failures never revert payment completion or refund.
+end note
+
+@enduml
