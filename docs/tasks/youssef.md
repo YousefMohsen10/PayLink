@@ -1,0 +1,56 @@
+# Youssef Mohsen — Phase 2 Task Plan
+
+> **Role:** Platform Services, Mock Billers, Thin UI & Deployment Lead  
+> **Owns:** Mock services, API host integration, React UI, Compose, deploy scripts, README  
+> **Global status and contribution history:** [`state.md`](../../state.md)
+
+## Working Agreement
+
+- Task IDs are stable references shared with the global register.
+- `[x]` means the acceptance criteria are met; `[ ]` means unfinished. Add `Status: IN PROGRESS` or `Status: BLOCKED` beside a task when applicable.
+- Before marking a task complete, update the matching `state.md` row and add a dated Progress Log entry with evidence.
+- Keep secrets out of `.env.example`, source control, and logs. Coordinate API route implementations with module owners.
+
+## Tasks
+
+- [ ] **YO-01 — Environment and Compose foundation**
+  - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
+  - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
+
+- [ ] **YO-02 — Mock billers and SMS**
+  - Build Dockerized ElectroCo v1, AquaCo SOAP/XML, TopUpNet asynchronous callback, and Mock SMS/Push services.
+  - **Done when:** Fault toggles support HC-2 (12-second timeout), HC-3 (AquaCo refusal), HC-5 (SMS 503), HC-6 (duplicate callback), load-test fast mode, and SMS message inspection.
+
+- [ ] **YO-03 — ElectroCo v2 mock**
+  - Add v2 routes, renamed JSON fields, integer piasters, HMAC-SHA256 verification, and delay/outage toggles.
+  - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
+
+- [ ] **YO-04 — API host and OpenAPI**
+  - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
+  - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
+
+- [ ] **YO-05 — Startup and health**
+  - Configure development migration/seed behavior and live dependency health checks.
+  - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
+
+- [ ] **YO-06 — Thin React UI**
+  - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
+  - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
+
+- [ ] **YO-07 — RabbitMQ Compose wiring**
+  - Add RabbitMQ and its management configuration; coordinate credentials/connection settings with Sayed.
+  - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
+
+- [ ] **YO-08 — Local deploy and rollback**
+  - Implement `deploy/deploy-local.ps1` and `deploy/rollback.ps1`; tag/retain the previous image, deploy the new stack, and restore on rollback.
+  - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
+
+- [ ] **YO-09 — README, deployment comparison, and prompt log**
+  - Document clean-clone startup in exactly two commands; compare local Compose, cloud VM, and managed containers by cost, scaling, and risk; add at least 2 Phase 2 prompt-log entries.
+  - **Done when:** A fresh-clone walkthrough succeeds, the comparison is one page, and at least 1 prompt entry is Rejected/Fixed.
+
+## Handoffs and Dependencies
+
+- **Provides:** Mock APIs and deployment scripts used by Zeyad's adapters and Sayed's integration/CI workflows.
+- **Coordinates with:** Zeyad on v1/v2 biller contracts; Sayed on RabbitMQ and deployment health checks; all module owners on API route registration.
+- **Sequencing:** Deliver v1 mocks before the working-monolith gate; add v2 mock support for the later isolated change request.
