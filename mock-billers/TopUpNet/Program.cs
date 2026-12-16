@@ -10,6 +10,7 @@ var payments = new ConcurrentDictionary<string, TopUpPayment>(StringComparer.Ord
 var callbackSecret = Environment.GetEnvironmentVariable("TOPUPNET_CALLBACK_SECRET") ?? "local-topupnet-secret";
 var processingDelay = int.TryParse(Environment.GetEnvironmentVariable("TOPUPNET_PROCESSING_DELAY_SECONDS"), out var configuredDelay) ? Math.Clamp(configuredDelay, 1, 60) : 5;
 var duplicateCallbacks = false;
+var callbackOutcome = "success";
 var faultLock = new object();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "TopUpNet" }));
@@ -28,7 +29,7 @@ app.MapPost("/topup", (TopUpRequest request, IHttpClientFactory clients) =>
         return Results.Conflict(new { code = "PAYMENT_REFERENCE_CONFLICT", message = "The payment reference was already used with a different request." });
 
     if (ReferenceEquals(payment, created))
-        _ = ProcessCallbackAsync(payment, clients, processingDelay, callbackSecret, () => { lock (faultLock) return duplicateCallbacks; });
+        _ = ProcessCallbackAsync(payment, clients, processingDelay, callbackSecret, () => { lock (faultLock) return (duplicateCallbacks, callbackOutcome); });
     return Results.Accepted($"/topup/{Uri.EscapeDataString(request.PaymentReference)}", new { paymentReference = request.PaymentReference, status = "accepted" });
 });
 
@@ -39,23 +40,26 @@ app.MapGet("/topup/{paymentReference}", (string paymentReference) =>
 
 app.MapPost("/_admin/fault", (TopUpFaultRequest request) =>
 {
-    lock (faultLock) duplicateCallbacks = request.DuplicateSuccessCallbacks;
-    return Results.Ok(new { duplicateSuccessCallbacks = duplicateCallbacks });
+    if (request.CallbackOutcome is not ("success" or "failed"))
+        return Results.BadRequest(new { code = "INVALID_CALLBACK_OUTCOME", message = "Callback outcome must be success or failed." });
+    lock (faultLock) { duplicateCallbacks = request.DuplicateSuccessCallbacks; callbackOutcome = request.CallbackOutcome; }
+    return Results.Ok(new { duplicateSuccessCallbacks = duplicateCallbacks, callbackOutcome });
 });
 app.MapGet("/_admin/fault", () =>
 {
-    lock (faultLock) return Results.Ok(new { duplicateSuccessCallbacks });
+    lock (faultLock) return Results.Ok(new { duplicateSuccessCallbacks, callbackOutcome });
 });
 
 app.Run();
 
-async Task ProcessCallbackAsync(TopUpPayment payment, IHttpClientFactory clients, int delaySeconds, string secret, Func<bool> shouldDuplicate)
+async Task ProcessCallbackAsync(TopUpPayment payment, IHttpClientFactory clients, int delaySeconds, string secret, Func<(bool Duplicate, string Outcome)> getFault)
 {
     await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
-    var payload = new TopUpCallback(payment.PaymentReference, $"TOP-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", "success", null, DateTimeOffset.UtcNow);
+    var fault = getFault();
+    var payload = new TopUpCallback(payment.PaymentReference, $"TOP-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", fault.Outcome, fault.Outcome == "failed" ? "TOPUP_REJECTED" : null, DateTimeOffset.UtcNow);
     var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     var signature = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
-    var count = shouldDuplicate() ? 2 : 1;
+    var count = fault.Duplicate && payload.Status == "success" ? 2 : 1;
     for (var i = 0; i < count; i++)
     {
         try
@@ -65,7 +69,7 @@ async Task ProcessCallbackAsync(TopUpPayment payment, IHttpClientFactory clients
             request.Headers.Add("X-TopUpNet-Signature", signature);
             using var response = await clients.CreateClient().SendAsync(request);
             if (response.IsSuccessStatusCode)
-                payments[payment.PaymentReference] = payment with { Status = "success", ProviderReference = payload.ProviderReference, ProcessedAt = payload.ProcessedAt };
+                payments[payment.PaymentReference] = payment with { Status = payload.Status, ProviderReference = payload.ProviderReference, ProcessedAt = payload.ProcessedAt };
         }
         catch
         {
@@ -78,4 +82,4 @@ public partial class Program { }
 record TopUpRequest(string PaymentReference, string MobileNumber, decimal Amount, string Currency, string CallbackUrl);
 record TopUpPayment(string PaymentReference, string MobileNumber, decimal Amount, string Currency, string CallbackUrl, string Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset? ProcessedAt = null);
 record TopUpCallback(string PaymentReference, string ProviderReference, string Status, string? FailureCode, DateTimeOffset ProcessedAt);
-record TopUpFaultRequest(bool DuplicateSuccessCallbacks);
+record TopUpFaultRequest(bool DuplicateSuccessCallbacks, string CallbackOutcome = "success");
