@@ -99,7 +99,7 @@ async Task ApplyFaultAsync(string operation, CancellationToken cancellationToken
     if (mode == "http500") throw new BillerUnavailableException(operation);
 }
 
-public partial class Program;
+public partial class Program { }
 record Bill(string MeterNumber, string CustomerName, string BillReference, decimal Amount, string Currency, string DueDate, string Status);
 record PaymentRequest(string PaymentReference, string MeterNumber, string BillReference, decimal Amount, string Currency);
 record Payment(string PaymentReference, string BillerReference, string Status, string Message, decimal Amount, string MeterNumber, DateTimeOffset CreatedAt);
