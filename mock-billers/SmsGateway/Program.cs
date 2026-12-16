@@ -40,7 +40,7 @@ app.MapGet("/_admin/fault", () =>
 
 app.Run();
 
-public partial class Program;
+public partial class Program { }
 record MessageRequest(string Recipient, string Channel, string Message, string CorrelationId);
 record RecordedMessage(string MessageId, string Recipient, string Channel, string Message, string CorrelationId, string Status, DateTimeOffset CreatedAt);
 record SmsFaultRequest(bool Unavailable);
