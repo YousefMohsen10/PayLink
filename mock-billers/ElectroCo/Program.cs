@@ -9,6 +9,7 @@ var bills = new ConcurrentDictionary<string, Bill>(StringComparer.OrdinalIgnoreC
     ["MTR-100046"] = new("MTR-100046", "Another Customer", "ECO-BILL-2026-0002", 350.00m, "EGP", "2026-12-28", "unpaid")
 };
 var payments = new ConcurrentDictionary<string, Payment>(StringComparer.Ordinal);
+var paymentLock = new object();
 var faultLock = new object();
 var faultMode = "none";
 var delaySeconds = 0;
@@ -28,22 +29,25 @@ app.MapPost("/v1/payments", async (PaymentRequest request, CancellationToken can
     await ApplyFaultAsync("payment", cancellationToken);
     if (string.IsNullOrWhiteSpace(request.PaymentReference) || string.IsNullOrWhiteSpace(request.MeterNumber))
         return Results.BadRequest(new ErrorResponse("INVALID_REQUEST", "Payment reference and meter number are required."));
-    if (payments.TryGetValue(request.PaymentReference, out var existing))
-        return Results.Ok(existing);
-
-    if (!bills.TryGetValue(request.MeterNumber, out var bill))
-        return Results.NotFound(new ErrorResponse("METER_NOT_FOUND", "The meter number was not found."));
-    if (!string.Equals(request.BillReference, bill.BillReference, StringComparison.Ordinal))
-        return Results.UnprocessableEntity(new ErrorResponse("BILL_REFERENCE_MISMATCH", "The bill reference does not match."));
-    if (!string.Equals(request.Currency, bill.Currency, StringComparison.OrdinalIgnoreCase) || request.Amount != bill.Amount)
-        return Results.UnprocessableEntity(new ErrorResponse("AMOUNT_MISMATCH", "The payment amount or currency does not match the bill."));
-    if (bill.Status == "paid")
-        return Results.UnprocessableEntity(new ErrorResponse("BILL_ALREADY_PAID", "The bill has already been paid."));
-
-    var payment = new Payment(request.PaymentReference, $"ECO-PAY-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", "completed", "Payment completed.", bill.Amount, bill.MeterNumber, DateTimeOffset.UtcNow);
-    var saved = payments.GetOrAdd(request.PaymentReference, payment);
-    bills[request.MeterNumber] = bill with { Status = "paid" };
-    return Results.Ok(saved);
+    lock (paymentLock)
+    {
+        if (payments.TryGetValue(request.PaymentReference, out var existing))
+            return Results.Ok(existing);
+    
+        if (!bills.TryGetValue(request.MeterNumber, out var bill))
+            return Results.NotFound(new ErrorResponse("METER_NOT_FOUND", "The meter number was not found."));
+        if (!string.Equals(request.BillReference, bill.BillReference, StringComparison.Ordinal))
+            return Results.UnprocessableEntity(new ErrorResponse("BILL_REFERENCE_MISMATCH", "The bill reference does not match."));
+        if (!string.Equals(request.Currency, bill.Currency, StringComparison.OrdinalIgnoreCase) || request.Amount != bill.Amount)
+            return Results.UnprocessableEntity(new ErrorResponse("AMOUNT_MISMATCH", "The payment amount or currency does not match the bill."));
+        if (bill.Status == "paid")
+            return Results.UnprocessableEntity(new ErrorResponse("BILL_ALREADY_PAID", "The bill has already been paid."));
+    
+        var payment = new Payment(request.PaymentReference, $"ECO-PAY-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", "completed", "Payment completed.", bill.Amount, bill.MeterNumber, DateTimeOffset.UtcNow);
+        var saved = payments.GetOrAdd(request.PaymentReference, payment);
+        bills[request.MeterNumber] = bill with { Status = "paid" };
+        return Results.Ok(saved);
+    }
 });
 
 app.MapGet("/v1/payments/{paymentReference}", async (string paymentReference, CancellationToken cancellationToken) =>
