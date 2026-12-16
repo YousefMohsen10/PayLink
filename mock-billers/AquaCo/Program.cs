@@ -8,7 +8,7 @@ bills["AQUA-200045"] = new("AQUA-200045", "Sample Customer", "AQUA-BILL-2026-000
 bills["AQUA-200046"] = new("AQUA-200046", "Another Customer", "AQUA-BILL-2026-0002", 120.00m, "EGP", false);
 var payments = new ConcurrentDictionary<string, AquaPayment>(StringComparer.Ordinal);
 var fastMode = string.Equals(Environment.GetEnvironmentVariable("AQUACO_FAST_MODE"), "true", StringComparison.OrdinalIgnoreCase);
-var latencySeconds = int.TryParse(Environment.GetEnvironmentVariable("AQUACO_LATENCY_SECONDS"), out var configured) ? Math.Clamp(configured, 0, 10) : 3;
+var latencySeconds = int.TryParse(Environment.GetEnvironmentVariable("AQUACO_LATENCY_SECONDS"), out var configured) ? Math.Clamp(configured, 2, 4) : 3;
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "AquaCo", fastMode, latencySeconds }));
 app.MapPost("/", async (HttpRequest request, CancellationToken cancellationToken) =>
