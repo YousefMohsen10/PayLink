@@ -74,7 +74,7 @@ async Task ProcessCallbackAsync(TopUpPayment payment, IHttpClientFactory clients
     }
 }
 
-public partial class Program;
+public partial class Program { }
 record TopUpRequest(string PaymentReference, string MobileNumber, decimal Amount, string Currency, string CallbackUrl);
 record TopUpPayment(string PaymentReference, string MobileNumber, decimal Amount, string Currency, string CallbackUrl, string Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset? ProcessedAt = null);
 record TopUpCallback(string PaymentReference, string ProviderReference, string Status, string? FailureCode, DateTimeOffset ProcessedAt);
