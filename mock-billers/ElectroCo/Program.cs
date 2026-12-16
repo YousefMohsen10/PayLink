@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-var bills = new Dictionary<string, Bill>(StringComparer.OrdinalIgnoreCase)
+var bills = new ConcurrentDictionary<string, Bill>(StringComparer.OrdinalIgnoreCase)
 {
     ["MTR-100045"] = new("MTR-100045", "Sample Customer", "ECO-BILL-2026-0001", 250.00m, "EGP", "2026-12-25", "unpaid"),
     ["MTR-100046"] = new("MTR-100046", "Another Customer", "ECO-BILL-2026-0002", 350.00m, "EGP", "2026-12-28", "unpaid")
