@@ -37,7 +37,7 @@ Configure latency with `AQUACO_LATENCY_SECONDS` (default: 3). Set `AQUACO_FAST_M
 
 - `POST /topup` returns `202 Accepted`.
 - `GET /topup/{paymentReference}` reports the mock's latest delivery status.
-- `POST /_admin/fault` with `{"duplicateSuccessCallbacks":true}` enables duplicate callback delivery.
+- `POST /_admin/fault` with `{"duplicateSuccessCallbacks":true,"callbackOutcome":"success"}` enables duplicate success delivery. Set `callbackOutcome` to `failed` to simulate a failed top-up callback.
 
 The callback payload is signed with HMAC-SHA256 and sent in `X-TopUpNet-Signature`. The provisional canonical payload is the exact UTF-8 JSON body sent over HTTP. Configure the shared secret with `TOPUPNET_CALLBACK_SECRET` and the callback delay with `TOPUPNET_PROCESSING_DELAY_SECONDS` (default: 5). The signature header and canonicalization are provisional until confirmed with the BillerIntegration owner. The callback outcome is deterministic success in this initial mock version.
 
