@@ -75,6 +75,6 @@ IResult SoapXml(string body) => Results.Text($"<?xml version=\"1.0\" encoding=\"
 IResult SoapFault(string code, string message, int statusCode) => Results.Text($"<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><soap:Fault><faultcode>soap:Client</faultcode><faultstring>{Escape(message)}</faultstring><detail><ErrorCode>{code}</ErrorCode></detail></soap:Fault></soap:Body></soap:Envelope>", "text/xml; charset=utf-8", statusCode: statusCode);
 string Escape(string value) => System.Security.SecurityElement.Escape(value) ?? string.Empty;
 
-public partial class Program;
+public partial class Program { }
 record AquaBill(string AccountNumber, string CustomerName, string BillReference, decimal Amount, string Currency, bool IsPaid);
 record AquaPayment(string PaymentReference, string ProviderReference, string Status);
