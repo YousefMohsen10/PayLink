@@ -8,10 +8,21 @@ bills["AQUA-200045"] = new("AQUA-200045", "Sample Customer", "AQUA-BILL-2026-000
 bills["AQUA-200046"] = new("AQUA-200046", "Another Customer", "AQUA-BILL-2026-0002", 120.00m, "EGP", false);
 var payments = new ConcurrentDictionary<string, AquaPayment>(StringComparer.Ordinal);
 var paymentLock = new object();
+var refusePayments = false;
+var faultLock = new object();
 var fastMode = string.Equals(Environment.GetEnvironmentVariable("AQUACO_FAST_MODE"), "true", StringComparison.OrdinalIgnoreCase);
 var latencySeconds = int.TryParse(Environment.GetEnvironmentVariable("AQUACO_LATENCY_SECONDS"), out var configured) ? Math.Clamp(configured, 2, 4) : 3;
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "AquaCo", fastMode, latencySeconds }));
+app.MapPost("/_admin/fault", (AquaFaultRequest fault) =>
+{
+    lock (faultLock) refusePayments = fault.RefusePayments;
+    return Results.Ok(new { refusePayments });
+});
+app.MapGet("/_admin/fault", () =>
+{
+    lock (faultLock) return Results.Ok(new { refusePayments });
+});
 app.MapPost("/", async (HttpRequest request, CancellationToken cancellationToken) =>
 {
     XDocument document;
@@ -48,6 +59,8 @@ app.MapPost("/", async (HttpRequest request, CancellationToken cancellationToken
         var billReference = Read("BillReference");
         var amountText = Read("Amount");
         var currency = Read("Currency");
+        lock (faultLock)
+            if (refusePayments) return SoapFault("BILLER_REFUSED", "The water provider refused the payment request.", 200);
         if (string.IsNullOrWhiteSpace(reference) || !decimal.TryParse(amountText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amount))
             return SoapFault("INVALID_REQUEST", "Payment reference and a valid amount are required.", 200);
         lock (paymentLock)
@@ -82,3 +95,4 @@ string Escape(string value) => System.Security.SecurityElement.Escape(value) ?? 
 public partial class Program { }
 record AquaBill(string AccountNumber, string CustomerName, string BillReference, decimal Amount, string Currency, bool IsPaid);
 record AquaPayment(string PaymentReference, string ProviderReference, string Status);
+record AquaFaultRequest(bool RefusePayments);
