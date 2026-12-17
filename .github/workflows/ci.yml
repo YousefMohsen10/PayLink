@@ -54,3 +54,23 @@ jobs:
           file: src/Frontend/Dockerfile
           push: false
           tags: paylink-frontend:ci
+
+  mock-billers-integration:
+    name: Mock Billers Integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build mock services
+        run: |
+          dotnet build mock-billers/ElectroCo/ElectroCo.csproj --configuration Release
+          dotnet build mock-billers/AquaCo/AquaCo.csproj --configuration Release
+          dotnet build mock-billers/TopUpNet/TopUpNet.csproj --configuration Release
+          dotnet build mock-billers/SmsGateway/SmsGateway.csproj --configuration Release
+      - name: Run mock biller integration tests
+        run: python mock-billers/tests/integration_tests.py
