@@ -245,6 +245,24 @@ class MockBillerIntegrationTests(unittest.TestCase):
         self.assertIn("soap:Fault", xml)
         self.assertIn("AMOUNT_EXCEEDS_BILL", xml)
 
+        status, _ = request("POST", base + "/_admin/fault", {"refusePayments": True})
+        self.assertEqual(status, 200)
+        refused_envelope = """<?xml version="1.0"?>
+        <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+          <soap:Body><PayBill><PaymentReference>IT-AQUA-REFUSED</PaymentReference>
+          <AccountNumber>AQUA-200045</AccountNumber><BillReference>AQUA-BILL-2026-0001</BillReference>
+          <Amount>180.00</Amount><Currency>EGP</Currency></PayBill></soap:Body>
+        </soap:Envelope>"""
+        refused_request = Request(base + "/", data=refused_envelope.encode(), method="POST", headers={"Content-Type": "text/xml"})
+        with urlopen(refused_request, timeout=5) as response:
+            refused_xml = response.read().decode()
+        self.assertIn("soap:Fault", refused_xml)
+        self.assertIn("BILLER_REFUSED", refused_xml)
+        status, body = request("GET", base + "/_admin/fault")
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["refusePayments"])
+        request("POST", base + "/_admin/fault", {"refusePayments": False})
+
         def inquiry(_):
             xml_body = '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><InquireBill><AccountNumber>AQUA-200045</AccountNumber></InquireBill></soap:Body></soap:Envelope>'
             req = Request(base + "/", data=xml_body.encode(), method="POST", headers={"Content-Type": "text/xml"})
