@@ -1,5 +1,6 @@
 using PayLink.Modules.PaymentProcessing.Domain.Enums;
 using PayLink.Modules.PaymentProcessing.Domain.Exceptions;
+using PayLink.Modules.PaymentProcessing.Domain.States;
 
 namespace PayLink.Modules.PaymentProcessing.Domain.Entities;
 
@@ -31,7 +32,9 @@ public sealed class Payment
     public DateTimeOffset? CompletedAtUtc { get; private set; }
     public IReadOnlyCollection<PaymentStateHistory> StateHistory => _stateHistory.AsReadOnly();
 
-    public bool IsTerminal => State is PaymentState.Completed or PaymentState.Rejected or PaymentState.Refunded;
+    private IPaymentState CurrentState => PaymentStateRegistry.From(State);
+
+    public bool IsTerminal => CurrentState.IsTerminal;
 
     private Payment()
     {
@@ -87,7 +90,7 @@ public sealed class Payment
             TotalAmount = decimal.Round(normalizedBill + normalizedFee, 2, MidpointRounding.AwayFromZero),
             AgentCommission = agentAccountId.HasValue ? normalizedCommission : 0.00m,
             CurrencyCode = "EGP",
-            State = PaymentState.Initiated,
+            State = InitiatedState.Instance.State,
             CreatedAtUtc = createdAtUtc,
             UpdatedAtUtc = createdAtUtc
         };
@@ -104,51 +107,16 @@ public sealed class Payment
         return payment;
     }
 
-    public bool CanTransitionTo(PaymentState targetState) =>
-        (State, targetState) switch
-        {
-            (PaymentState.Initiated, PaymentState.FundsHeld) => true,
-            (PaymentState.Initiated, PaymentState.Rejected) => true,
-            (PaymentState.FundsHeld, PaymentState.SentToBiller) => true,
-            (PaymentState.SentToBiller, PaymentState.Completed) => true,
-            (PaymentState.SentToBiller, PaymentState.Failed) => true,
-            (PaymentState.SentToBiller, PaymentState.Unknown) => true,
-            (PaymentState.Unknown, PaymentState.Completed) => true,
-            (PaymentState.Unknown, PaymentState.Failed) => true,
-            (PaymentState.Failed, PaymentState.Refunded) => true,
-            _ => false
-        };
+    public bool CanTransitionTo(PaymentState targetState) => CurrentState.CanTransitionTo(targetState);
 
-    public void HoldFunds(DateTimeOffset changedAtUtc, string reason = "Wallet hold placed", Guid? actorId = null, string actorType = "SYSTEM")
-    {
-        if (State != PaymentState.Initiated)
-        {
-            throw new InvalidPaymentTransitionException(State, PaymentState.FundsHeld);
-        }
+    public void HoldFunds(DateTimeOffset changedAtUtc, string reason = "Wallet hold placed", Guid? actorId = null, string actorType = "SYSTEM") =>
+        CurrentState.HoldFunds(this, changedAtUtc, reason, actorId, actorType);
 
-        ApplyTransition(PaymentState.FundsHeld, reason, actorId, actorType, changedAtUtc);
-    }
+    public void Reject(string reason, DateTimeOffset changedAtUtc, Guid? actorId = null, string actorType = "SYSTEM") =>
+        CurrentState.Reject(this, reason, changedAtUtc, actorId, actorType);
 
-    public void Reject(string reason, DateTimeOffset changedAtUtc, Guid? actorId = null, string actorType = "SYSTEM")
-    {
-        if (State != PaymentState.Initiated)
-        {
-            throw new InvalidPaymentTransitionException(State, PaymentState.Rejected);
-        }
-
-        FailureReason = reason;
-        ApplyTransition(PaymentState.Rejected, reason, actorId, actorType, changedAtUtc);
-    }
-
-    public void SendToBiller(DateTimeOffset changedAtUtc, string reason = "Dispatched to biller", Guid? actorId = null, string actorType = "SYSTEM")
-    {
-        if (State != PaymentState.FundsHeld)
-        {
-            throw new InvalidPaymentTransitionException(State, PaymentState.SentToBiller);
-        }
-
-        ApplyTransition(PaymentState.SentToBiller, reason, actorId, actorType, changedAtUtc);
-    }
+    public void SendToBiller(DateTimeOffset changedAtUtc, string reason = "Dispatched to biller", Guid? actorId = null, string actorType = "SYSTEM") =>
+        CurrentState.SendToBiller(this, changedAtUtc, reason, actorId, actorType);
 
     public void RecordExternalAck(string? billerReference, DateTimeOffset updatedAtUtc)
     {
@@ -168,43 +136,14 @@ public sealed class Payment
         UpdatedAtUtc = updatedAtUtc;
     }
 
-    public void Complete(string? billerReference, DateTimeOffset completedAtUtc, string reason = "Biller confirmed payment", Guid? actorId = null, string actorType = "SYSTEM")
-    {
-        if (State is not (PaymentState.SentToBiller or PaymentState.Unknown))
-        {
-            throw new InvalidPaymentTransitionException(State, PaymentState.Completed);
-        }
+    public void Complete(string? billerReference, DateTimeOffset completedAtUtc, string reason = "Biller confirmed payment", Guid? actorId = null, string actorType = "SYSTEM") =>
+        CurrentState.Complete(this, billerReference, completedAtUtc, reason, actorId, actorType);
 
-        if (!string.IsNullOrWhiteSpace(billerReference))
-        {
-            BillerTransactionReference = billerReference.Trim();
-        }
+    public void Fail(string reason, DateTimeOffset changedAtUtc, Guid? actorId = null, string actorType = "SYSTEM") =>
+        CurrentState.Fail(this, reason, changedAtUtc, actorId, actorType);
 
-        CompletedAtUtc = completedAtUtc;
-        ApplyTransition(PaymentState.Completed, reason, actorId, actorType, completedAtUtc);
-    }
-
-    public void Fail(string reason, DateTimeOffset changedAtUtc, Guid? actorId = null, string actorType = "SYSTEM")
-    {
-        if (State is not (PaymentState.SentToBiller or PaymentState.Unknown))
-        {
-            throw new InvalidPaymentTransitionException(State, PaymentState.Failed);
-        }
-
-        FailureReason = reason;
-        ApplyTransition(PaymentState.Failed, reason, actorId, actorType, changedAtUtc);
-    }
-
-    public void MarkUnknown(string reason, DateTimeOffset changedAtUtc, Guid? actorId = null, string actorType = "SYSTEM")
-    {
-        if (State != PaymentState.SentToBiller)
-        {
-            throw new InvalidPaymentTransitionException(State, PaymentState.Unknown);
-        }
-
-        FailureReason = reason;
-        ApplyTransition(PaymentState.Unknown, reason, actorId, actorType, changedAtUtc);
-    }
+    public void MarkUnknown(string reason, DateTimeOffset changedAtUtc, Guid? actorId = null, string actorType = "SYSTEM") =>
+        CurrentState.MarkUnknown(this, reason, changedAtUtc, actorId, actorType);
 
     public void IncrementRetryCount(DateTimeOffset updatedAtUtc)
     {
@@ -217,31 +156,31 @@ public sealed class Payment
         UpdatedAtUtc = updatedAtUtc;
     }
 
-    public void Refund(DateTimeOffset changedAtUtc, string reason = "Held funds released back to wallet", Guid? actorId = null, string actorType = "SYSTEM")
+    public void Refund(DateTimeOffset changedAtUtc, string reason = "Held funds released back to wallet", Guid? actorId = null, string actorType = "SYSTEM") =>
+        CurrentState.Refund(this, changedAtUtc, reason, actorId, actorType);
+
+    internal void SetFailureReason(string reason) => FailureReason = reason;
+
+    internal void RecordCompletionMetadata(string? billerReference, DateTimeOffset completedAtUtc)
     {
-        if (State != PaymentState.Failed)
+        if (!string.IsNullOrWhiteSpace(billerReference))
         {
-            throw new InvalidPaymentTransitionException(
-                State,
-                PaymentState.Refunded,
-                State == PaymentState.Unknown
-                    ? "Payments in Unknown state can never be auto-refunded directly; confirm failure first (Unknown -> Failed -> Refunded)."
-                    : null);
+            BillerTransactionReference = billerReference.Trim();
         }
 
-        ApplyTransition(PaymentState.Refunded, reason, actorId, actorType, changedAtUtc);
+        CompletedAtUtc = completedAtUtc;
     }
 
-    private void ApplyTransition(
-        PaymentState nextState,
+    internal void ApplyStateTransition(
+        IPaymentState nextState,
         string reason,
         Guid? actorId,
         string actorType,
         DateTimeOffset changedAtUtc)
     {
         var previous = State;
-        State = nextState;
+        State = nextState.State;
         UpdatedAtUtc = changedAtUtc;
-        _stateHistory.Add(new PaymentStateHistory(PaymentId, previous, nextState, reason, actorId, actorType, changedAtUtc));
+        _stateHistory.Add(new PaymentStateHistory(PaymentId, previous, nextState.State, reason, actorId, actorType, changedAtUtc));
     }
 }
