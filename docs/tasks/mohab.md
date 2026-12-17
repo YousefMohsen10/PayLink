@@ -46,21 +46,25 @@
   - Deliver runtime fee/promotion and fraud-limit configuration endpoints.
   - **Done when:** Changes take effect without redeployment, require the intended role, are audited, and have endpoint tests.
 
-- [ ] **MO-07 — Pattern dossiers**
+- [x] **MO-07 — Pattern dossiers**
+  - Status: DONE
   - Write State, Strategy, and Chain of Responsibility dossiers under `docs/patterns/`.
-  - **Done when:** Each dossier includes the problem, before-code, AI prompt/answer, specific human critique, final code, and repository folder mapping.
+  - **Done when:** Each dossier includes the problem, before-code, AI prompt/answer, specific human critique, final code, and repository folder mapping. (`docs/patterns/README.md`, `state.md`, `strategy.md`, `chain-of-responsibility.md`)
 
-- [ ] **MO-08 — Architecture analysis**
+- [x] **MO-08 — Architecture analysis**
+  - Status: DONE
   - Expand ADR-002 with explicit alternatives and trade-offs; write the one-page Performance, Availability, and Modifiability analysis.
-  - **Done when:** Both documents reflect the implemented modular-monolith/event evolution and are linked from the project documentation.
+  - **Done when:** Both documents reflect the implemented modular-monolith/event evolution and are linked from the project documentation. (`docs/adr/ADR-002-modular-monolith.md`, `docs/quality-analysis.md`)
 
-- [ ] **MO-09 — Prompt log**
+- [x] **MO-09 — Prompt log**
+  - Status: DONE
   - Add at least 2 Phase 2 entries for owned work.
-  - **Done when:** At least 2 entries record a concrete Rejected/Fixed critique and the resulting decision.
+  - **Done when:** At least 2 entries record a concrete Rejected/Fixed critique and the resulting decision. (Entries #16, #17, and #18 in `docs/prompt-log.md` — 2 Fixed, 1 Rejected & Fixed)
 
-- [ ] **MO-10 — Final Report**
+- [x] **MO-10 — Final Report**
+  - Status: DONE
   - Assemble the team sections, evidence, and AI lessons/counts into the Final Report PDF.
-  - **Done when:** The PDF is at most 15 pages and has been visually checked for completeness and layout.
+  - **Done when:** The PDF is at most 15 pages and has been visually checked for completeness and layout. (`docs/final-report/PayLink_Phase2_Final_Report.pdf`, visually verified at exact 15/15 pages; rebuildable in one command via `python docs/final-report/build_final_report.py` after remaining team branches merge)
 
 ## Handoffs and Dependencies
 

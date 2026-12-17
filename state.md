@@ -24,10 +24,10 @@
 | MO-04 | Mohab | Implement FraudChecks rule chain, limits, velocity, and block/unblock behavior; tests pass. | DONE |
 | MO-05 | Mohab | Deliver PaymentProcessing inquiry/payment/status/support/refund endpoints and related tests. | DONE |
 | MO-06 | Mohab | Deliver runtime fee/promotion and fraud-limit endpoints with audit behavior and tests. | DONE |
-| MO-07 | Mohab | Complete State, Strategy, and Chain of Responsibility pattern dossiers and folder mapping. | TODO |
-| MO-08 | Mohab | Expand ADR-002 and write the one-page Performance, Availability, and Modifiability analysis. | TODO |
-| MO-09 | Mohab | Add at least 2 Phase 2 prompt-log entries, including at least 2 Rejected/Fixed critiques across owned patterns. | TODO |
-| MO-10 | Mohab | Compile and visually verify the Final Report PDF, maximum 15 pages, incorporating the team's evidence. | TODO |
+| MO-07 | Mohab | Complete State, Strategy, and Chain of Responsibility pattern dossiers and folder mapping. | DONE |
+| MO-08 | Mohab | Expand ADR-002 and write the one-page Performance, Availability, and Modifiability analysis. | DONE |
+| MO-09 | Mohab | Add at least 2 Phase 2 prompt-log entries, including at least 2 Rejected/Fixed critiques across owned patterns. | DONE |
+| MO-10 | Mohab | Compile and visually verify the Final Report PDF, maximum 15 pages, incorporating the team's evidence. | DONE |
 | ZE-01 | Zeyad | Define shared BuildingBlocks contracts and base dependency-boundary test for parallel module work. | DONE |
 | ZE-02 | Zeyad | Complete SQL Server DbContext, versioned migrations, and seed data for at least 10 normalized tables. | IN PROGRESS |
 | ZE-03 | Zeyad | Deliver AccountsWallet persistence entities/configuration and initial migrations. | DONE |
@@ -76,6 +76,10 @@
 | 2026-12-17 | Mohab | MO-03, MO-06 | Delivered `FeesCommissions` on `feature/fees-commissions` with Strategy pattern (`FixedFeeStrategy`, `PercentageFeeStrategy`, `TieredFeeStrategy`, `PromotionFeeStrategy`), 40% agent commission, EF Core SQL Server persistence, and `/api/admin/config/fees`. TDD Feature #3 commits: `6402f3a` [RED], `2a4918b` [GREEN], `46d44a0` [REFACTOR], plus persistence/endpoints `b4fd42c`. Domain line coverage: 84.45%. |
 | 2026-12-17 | Mohab | MO-04, MO-06 | Delivered `FraudChecks` on `feature/fraud-checks` with Chain of Responsibility (`AccountBlockedRule` -> `SinglePaymentBoundsRule` -> `DailyLimitRule` [Africa/Cairo day] -> `VelocityCheckRule`), EF Core persistence, `/api/admin/config/fraud-limits`, and `/api/support/accounts/{id}/block`. Commits: `142715c`, `5a7de3a` (Chain refactor), `e696c43`. Domain line coverage: 87.08%. |
 | 2026-12-17 | Mohab | MO-01, MO-02, MO-05 | Delivered `PaymentProcessing` on `feature/payment-processing` with 8-state/9-transition State pattern (`IPaymentState`), SHA-256 `(AccountId, IdempotencyKey)` guard (`409` on mismatch), 9-step orchestrator, append-only `PaymentStateHistories`, Support timeline, post-completion `RefundRequest`, all 6 payment/support endpoints, and cross-module `IdempotencyHardCaseTests` (HC-1). TDD Feature #2 commits: `ac37278` [RED], `95c4f2f` [GREEN], `f9b7e14` [REFACTOR], plus `c51d32e`. `dotnet test PayLink.sln --configuration Release` passed: 75 unit, 2 architecture, 1 integration (HC-1) = 78/78 tests; Domain line coverage: 87.69%. |
+| 2026-12-17 | Mohab | MO-07 | Completed five-part design pattern dossiers (`docs/patterns/state.md`, `docs/patterns/strategy.md`, `docs/patterns/chain-of-responsibility.md`) and master repository folder mapping (`docs/patterns/README.md`) with authentic before/after commits and 3 concrete human critiques per pattern. |
+| 2026-12-17 | Mohab | MO-08 | Expanded `docs/adr/ADR-002-modular-monolith.md` with 3-option architectural comparison matrix (Modular Monolith + RabbitMQ vs. Day-1 Microservices vs. Classic N-Tier) and created one-page `docs/quality-analysis.md` covering Performance (`NFR-2`), Availability (`NFR-3`, `HC-2/3/5`), and Modifiability (`NFR-4`, `HC-8`, ElectroCo v2, `FR-24`). |
+| 2026-12-17 | Mohab | MO-09 | Added 3 Phase 2 entries (#16 Strategy Fixed, #17 Chain + EF Core `datetime2` Fixed, #18 State Rejected & Fixed) to `docs/prompt-log.md` and updated Phase 1 + Phase 2 summary statistics. |
+| 2026-12-17 | Mohab | MO-10 | Compiled and visually verified all 15 pages of `docs/final-report/PayLink_Phase2_Final_Report.pdf` via `docs/final-report/build_final_report.py` (exact 15/15 pages, 3 custom SVG diagrams, all verified Mohab + Sayed `SA-01` evidence, plus clearly marked team merge slots for one-command refresh prior to `final` tag). |
 
 ## Repository Snapshot and Current Scope
 
