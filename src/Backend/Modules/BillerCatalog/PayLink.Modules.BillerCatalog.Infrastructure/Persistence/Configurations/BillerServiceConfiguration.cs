@@ -14,9 +14,12 @@ public sealed class BillerServiceConfiguration : IEntityTypeConfiguration<Biller
         builder.Property(service => service.ServiceCode).HasMaxLength(50).IsRequired();
         builder.HasIndex(service => new { service.BillerId, service.ServiceCode }).IsUnique();
         builder.Property(service => service.Name).HasMaxLength(200).IsRequired();
+        builder.Property(service => service.Description).HasMaxLength(500);
         builder.Property(service => service.MinimumAmount).HasPrecision(18, 2).IsRequired();
         builder.Property(service => service.MaximumAmount).HasPrecision(18, 2).IsRequired();
+        builder.Property(service => service.SupportsInquiry).IsRequired();
         builder.Property(service => service.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(service => service.CreatedAtUtc).HasColumnType("datetime2").IsRequired();
         builder.HasOne(service => service.Biller).WithMany(nameof(Biller.Services)).HasForeignKey(service => service.BillerId).OnDelete(DeleteBehavior.Restrict);
         builder.Metadata.FindNavigation(nameof(BillerService.RequiredFields))!.SetPropertyAccessMode(PropertyAccessMode.Field);
     }
