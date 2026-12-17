@@ -1,0 +1,70 @@
+using PayLink.BuildingBlocks.Application.Contracts.Time;
+using PayLink.Modules.Notifications.Application.Delivery;
+using PayLink.Modules.Notifications.Domain.Entities;
+using PayLink.Modules.Notifications.Domain.Enums;
+using Xunit;
+
+namespace PayLink.UnitTests;
+
+public sealed class NotificationDeliveryTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Delivery_failure_is_recorded_and_marked_undelivered_after_three_retries()
+    {
+        var provider = new FakeNotificationProvider(_ => NotificationProviderResult.Failure("HTTP 503"));
+        var notification = CreateNotification();
+        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now));
+
+        await dispatcher.DeliverAsync(notification);
+
+        Assert.Equal(NotificationStatus.Undelivered, notification.Status);
+        Assert.Equal(3, notification.RetryCount);
+        Assert.Equal(4, provider.Attempts.Count);
+        Assert.Equal(4, notification.Attempts.Count);
+        Assert.All(notification.Attempts, attempt => Assert.Equal("HTTP 503", attempt.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task Delivery_stops_when_a_retry_succeeds_and_records_success()
+    {
+        var provider = new FakeNotificationProvider(attempt => attempt == 1
+            ? NotificationProviderResult.Failure("HTTP 503")
+            : NotificationProviderResult.Success("sms-42"));
+        var notification = CreateNotification();
+        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now));
+
+        await dispatcher.DeliverAsync(notification);
+
+        Assert.Equal(NotificationStatus.Delivered, notification.Status);
+        Assert.Equal(1, notification.RetryCount);
+        Assert.Equal(2, provider.Attempts.Count);
+        Assert.Equal("sms-42", notification.Attempts[^1].ProviderReference);
+        Assert.NotNull(notification.DeliveredAtUtc);
+    }
+
+    private static Notification CreateNotification() => new(
+        Guid.NewGuid(), Guid.NewGuid(), "PaymentCompleted", NotificationChannel.Sms,
+        "Payment complete", "Your payment completed.", Now);
+
+    private sealed class FixedDateTimeProvider(DateTimeOffset utcNow) : IDateTimeProvider
+    {
+        public DateTimeOffset UtcNow { get; } = utcNow;
+    }
+
+    private sealed class FakeNotificationProvider(
+        Func<int, NotificationProviderResult> resultForAttempt) : INotificationProvider
+    {
+        public List<int> Attempts { get; } = [];
+
+        public Task<NotificationProviderResult> SendAsync(
+            Notification notification,
+            CancellationToken cancellationToken = default)
+        {
+            var attemptNumber = Attempts.Count + 1;
+            Attempts.Add(attemptNumber);
+            return Task.FromResult(resultForAttempt(attemptNumber));
+        }
+    }
+}
