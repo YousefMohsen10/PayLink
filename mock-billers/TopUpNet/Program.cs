@@ -11,7 +11,7 @@ var callbackSecret = Environment.GetEnvironmentVariable("TOPUPNET_CALLBACK_SECRE
 var processingDelay = int.TryParse(Environment.GetEnvironmentVariable("TOPUPNET_PROCESSING_DELAY_SECONDS"), out var configuredDelay) ? Math.Clamp(configuredDelay, 1, 60) : 5;
 var callbackMaxAttempts = int.TryParse(Environment.GetEnvironmentVariable("TOPUPNET_CALLBACK_MAX_ATTEMPTS"), out var configuredAttempts) ? Math.Clamp(configuredAttempts, 1, 10) : 3;
 var callbackRetryDelayMs = int.TryParse(Environment.GetEnvironmentVariable("TOPUPNET_CALLBACK_RETRY_DELAY_MS"), out var configuredRetryDelay) ? Math.Clamp(configuredRetryDelay, 50, 10000) : 250;
-var duplicateCallbacks = false;
+var duplicateSuccessCallbacks = false;
 var callbackOutcome = "success";
 var faultLock = new object();
 
@@ -32,7 +32,7 @@ app.MapPost("/topup", (TopUpRequest request, IHttpClientFactory clients) =>
 
     if (ReferenceEquals(payment, created))
         _ = ProcessCallbackAsync(payment, clients, processingDelay, callbackSecret, callbackMaxAttempts, callbackRetryDelayMs,
-            () => { lock (faultLock) return (duplicateCallbacks, callbackOutcome); });
+            () => { lock (faultLock) return (duplicateSuccessCallbacks, callbackOutcome); });
     return Results.Accepted($"/topup/{Uri.EscapeDataString(request.PaymentReference)}", new { paymentReference = request.PaymentReference, status = "accepted" });
 });
 
@@ -45,8 +45,8 @@ app.MapPost("/_admin/fault", (TopUpFaultRequest request) =>
 {
     if (request.CallbackOutcome is not ("success" or "failed"))
         return Results.BadRequest(new { code = "INVALID_CALLBACK_OUTCOME", message = "Callback outcome must be success or failed." });
-    lock (faultLock) { duplicateCallbacks = request.DuplicateSuccessCallbacks; callbackOutcome = request.CallbackOutcome; }
-    return Results.Ok(new { duplicateSuccessCallbacks = duplicateCallbacks, callbackOutcome });
+    lock (faultLock) { duplicateSuccessCallbacks = request.DuplicateSuccessCallbacks; callbackOutcome = request.CallbackOutcome; }
+    return Results.Ok(new { duplicateSuccessCallbacks = duplicateSuccessCallbacks, callbackOutcome });
 });
 app.MapGet("/_admin/fault", () =>
 {
