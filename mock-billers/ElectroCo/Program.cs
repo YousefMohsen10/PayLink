@@ -13,6 +13,7 @@ var paymentLock = new object();
 var faultLock = new object();
 var faultMode = "none";
 var delaySeconds = 0;
+var faultOperation = "all";
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "ElectroCo" }));
 
@@ -33,7 +34,7 @@ app.MapPost("/v1/payments", async (PaymentRequest request, CancellationToken can
     {
         if (payments.TryGetValue(request.PaymentReference, out var existing))
             return Results.Ok(existing);
-    
+
         if (!bills.TryGetValue(request.MeterNumber, out var bill))
             return Results.NotFound(new ErrorResponse("METER_NOT_FOUND", "The meter number was not found."));
         if (!string.Equals(request.BillReference, bill.BillReference, StringComparison.Ordinal))
@@ -42,7 +43,7 @@ app.MapPost("/v1/payments", async (PaymentRequest request, CancellationToken can
             return Results.UnprocessableEntity(new ErrorResponse("AMOUNT_MISMATCH", "The payment amount or currency does not match the bill."));
         if (bill.Status == "paid")
             return Results.UnprocessableEntity(new ErrorResponse("BILL_ALREADY_PAID", "The bill has already been paid."));
-    
+
         var payment = new Payment(request.PaymentReference, $"ECO-PAY-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", "completed", "Payment completed.", bill.Amount, bill.MeterNumber, DateTimeOffset.UtcNow);
         var saved = payments.GetOrAdd(request.PaymentReference, payment);
         bills[request.MeterNumber] = bill with { Status = "paid" };
@@ -79,17 +80,21 @@ app.MapPost("/_admin/fault", (FaultRequest request) =>
         return Results.BadRequest(new ErrorResponse("INVALID_FAULT_MODE", "Supported modes are none, delay, and http500."));
     if (request.Mode == "delay" && (request.DelaySeconds is null or < 1 or > 60))
         return Results.BadRequest(new ErrorResponse("INVALID_DELAY", "Delay must be between 1 and 60 seconds."));
+    if (request.Operation is not ("all" or "inquiry" or "payment" or "status"))
+        return Results.BadRequest(new ErrorResponse("INVALID_OPERATION", "Operation must be all, inquiry, payment, or status."));
+
     lock (faultLock)
     {
         faultMode = request.Mode;
         delaySeconds = request.Mode == "delay" ? request.DelaySeconds!.Value : 0;
+        faultOperation = request.Mode == "none" ? "all" : request.Operation;
     }
-    return Results.Ok(new { mode = faultMode, delaySeconds });
+    return Results.Ok(new { mode = faultMode, delaySeconds, operation = faultOperation });
 });
 
 app.MapGet("/_admin/fault", () =>
 {
-    lock (faultLock) return Results.Ok(new { mode = faultMode, delaySeconds });
+    lock (faultLock) return Results.Ok(new { mode = faultMode, delaySeconds, operation = faultOperation });
 });
 
 app.Run();
@@ -98,7 +103,9 @@ async Task ApplyFaultAsync(string operation, CancellationToken cancellationToken
 {
     string mode;
     int delay;
-    lock (faultLock) { mode = faultMode; delay = delaySeconds; }
+    string selectedOperation;
+    lock (faultLock) { mode = faultMode; delay = delaySeconds; selectedOperation = faultOperation; }
+    if (selectedOperation != "all" && selectedOperation != operation) return;
     if (mode == "delay") await Task.Delay(TimeSpan.FromSeconds(delay), cancellationToken);
     if (mode == "http500") throw new BillerUnavailableException(operation);
 }
@@ -108,5 +115,5 @@ record Bill(string MeterNumber, string CustomerName, string BillReference, decim
 record PaymentRequest(string PaymentReference, string MeterNumber, string BillReference, decimal Amount, string Currency);
 record Payment(string PaymentReference, string BillerReference, string Status, string Message, decimal Amount, string MeterNumber, DateTimeOffset CreatedAt);
 record ErrorResponse(string Code, string Message);
-record FaultRequest(string Mode, int? DelaySeconds);
+record FaultRequest(string Mode, int? DelaySeconds, string Operation = "all");
 class BillerUnavailableException(string operation) : Exception($"ElectroCo is unavailable during {operation}.");
