@@ -17,6 +17,145 @@ var faultOperation = "all";
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "ElectroCo" }));
 
+const string v2SignatureHeader = "X-ElectroCo-Signature";
+var v2Payments = new ConcurrentDictionary<string, Payment>(StringComparer.Ordinal);
+var v2FaultLock = new object();
+var v2FaultMode = "none";
+var v2DelaySeconds = 0;
+var v2FaultOperation = "all";
+
+app.MapGet("/v2/bills/{meterId}", async (string meterId, CancellationToken cancellationToken) =>
+{
+    await ApplyV2FaultAsync("inquiry", cancellationToken);
+    if (!bills.TryGetValue(meterId, out var bill))
+        return Results.NotFound(new { errorCode = "METER_NOT_FOUND", errorMessage = "The meter identifier was not found." });
+
+    return Results.Ok(new
+    {
+        meterId = bill.MeterNumber,
+        customerName = bill.CustomerName,
+        invoiceId = bill.BillReference,
+        amountPiasters = decimal.ToInt64(bill.Amount * 100m),
+        currencyCode = bill.Currency,
+        dueDate = bill.DueDate,
+        paymentStatus = bill.Status
+    });
+});
+
+app.MapPost("/v2/payments", async (HttpRequest httpRequest, CancellationToken cancellationToken) =>
+{
+    using var bodyBuffer = new MemoryStream();
+    await httpRequest.Body.CopyToAsync(bodyBuffer, cancellationToken);
+    var rawBody = bodyBuffer.ToArray();
+
+    var secret = Environment.GetEnvironmentVariable("ELECTROCO_V2_HMAC_SECRET");
+    if (string.IsNullOrWhiteSpace(secret))
+        return Results.Problem("ElectroCo v2 request signing is not configured.", statusCode: 503);
+
+    var suppliedSignature = httpRequest.Headers[v2SignatureHeader].ToString();
+    if (!IsValidV2Signature(rawBody, suppliedSignature, secret))
+        return Results.Json(new { errorCode = "INVALID_SIGNATURE", errorMessage = "The request signature is missing or invalid." }, statusCode: 401);
+
+    V2PaymentRequest? request;
+    try
+    {
+        request = System.Text.Json.JsonSerializer.Deserialize<V2PaymentRequest>(
+            rawBody,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+    }
+    catch (System.Text.Json.JsonException)
+    {
+        return Results.BadRequest(new { errorCode = "INVALID_JSON", errorMessage = "The request body must contain valid JSON." });
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.ClientPaymentId) ||
+        string.IsNullOrWhiteSpace(request.MeterId) || string.IsNullOrWhiteSpace(request.InvoiceId) ||
+        request.AmountPiasters <= 0 || string.IsNullOrWhiteSpace(request.CurrencyCode))
+        return Results.BadRequest(new { errorCode = "INVALID_REQUEST", errorMessage = "Client payment ID, meter ID, invoice ID, positive amount in piasters, and currency code are required." });
+
+    await ApplyV2FaultAsync("payment", cancellationToken);
+    lock (paymentLock)
+    {
+        if (v2Payments.TryGetValue(request.ClientPaymentId, out var existing))
+            return Results.Ok(new
+            {
+                clientPaymentId = existing.PaymentReference,
+                providerPaymentId = existing.BillerReference,
+                paymentStatus = existing.Status,
+                amountPiasters = decimal.ToInt64(existing.Amount * 100m),
+                currencyCode = request.CurrencyCode
+            });
+
+        if (!bills.TryGetValue(request.MeterId, out var bill))
+            return Results.NotFound(new { errorCode = "METER_NOT_FOUND", errorMessage = "The meter identifier was not found." });
+        if (!string.Equals(request.InvoiceId, bill.BillReference, StringComparison.Ordinal))
+            return Results.UnprocessableEntity(new { errorCode = "INVOICE_ID_MISMATCH", errorMessage = "The invoice identifier does not match." });
+        if (!string.Equals(request.CurrencyCode, bill.Currency, StringComparison.OrdinalIgnoreCase) ||
+            request.AmountPiasters != decimal.ToInt64(bill.Amount * 100m))
+            return Results.UnprocessableEntity(new { errorCode = "AMOUNT_MISMATCH", errorMessage = "The amount in piasters or currency code does not match the invoice." });
+        if (bill.Status == "paid")
+            return Results.UnprocessableEntity(new { errorCode = "INVOICE_ALREADY_PAID", errorMessage = "The invoice has already been paid." });
+
+        var payment = new Payment(
+            request.ClientPaymentId,
+            $"ECO-V2-PAY-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
+            "completed",
+            "Payment completed.",
+            request.AmountPiasters / 100m,
+            bill.MeterNumber,
+            DateTimeOffset.UtcNow);
+        var saved = v2Payments.GetOrAdd(request.ClientPaymentId, payment);
+        bills[request.MeterId] = bill with { Status = "paid" };
+        return Results.Ok(new
+        {
+            clientPaymentId = saved.PaymentReference,
+            providerPaymentId = saved.BillerReference,
+            paymentStatus = saved.Status,
+            amountPiasters = request.AmountPiasters,
+            currencyCode = request.CurrencyCode
+        });
+    }
+});
+
+app.MapGet("/v2/payments/{clientPaymentId}", async (string clientPaymentId, CancellationToken cancellationToken) =>
+{
+    await ApplyV2FaultAsync("status", cancellationToken);
+    return v2Payments.TryGetValue(clientPaymentId, out var payment)
+        ? Results.Ok(new
+        {
+            clientPaymentId = payment.PaymentReference,
+            providerPaymentId = payment.BillerReference,
+            paymentStatus = payment.Status,
+            amountPiasters = decimal.ToInt64(payment.Amount * 100m)
+        })
+        : Results.NotFound(new { errorCode = "PAYMENT_NOT_FOUND", errorMessage = "The client payment ID was not found." });
+});
+
+app.MapPost("/_admin/v2/fault", (V2FaultRequest request) =>
+{
+    if (request.Mode is not ("none" or "delay" or "outage"))
+        return Results.BadRequest(new { errorCode = "INVALID_FAULT_MODE", errorMessage = "Supported modes are none, delay, and outage." });
+    if (request.Mode == "delay" && request.DelaySeconds is null or < 1 or > 60)
+        return Results.BadRequest(new { errorCode = "INVALID_DELAY", errorMessage = "Delay must be between 1 and 60 seconds." });
+    if (request.Operation is not ("all" or "inquiry" or "payment" or "status"))
+        return Results.BadRequest(new { errorCode = "INVALID_OPERATION", errorMessage = "Operation must be all, inquiry, payment, or status." });
+
+    lock (v2FaultLock)
+    {
+        v2FaultMode = request.Mode;
+        v2DelaySeconds = request.Mode == "delay" ? request.DelaySeconds!.Value : 0;
+        v2FaultOperation = request.Mode == "none" ? "all" : request.Operation;
+    }
+    return Results.Ok(new { mode = v2FaultMode, delaySeconds = v2DelaySeconds, operation = v2FaultOperation });
+});
+
+app.MapGet("/_admin/v2/fault", () =>
+{
+    lock (v2FaultLock)
+        return Results.Ok(new { mode = v2FaultMode, delaySeconds = v2DelaySeconds, operation = v2FaultOperation });
+});
+
+
 app.MapGet("/v1/bills/{meterNumber}", async (string meterNumber, CancellationToken cancellationToken) =>
 {
     await ApplyFaultAsync("inquiry", cancellationToken);
@@ -99,6 +238,39 @@ app.MapGet("/_admin/fault", () =>
 
 app.Run();
 
+bool IsValidV2Signature(byte[] rawBody, string suppliedSignature, string secret)
+{
+    if (string.IsNullOrWhiteSpace(suppliedSignature) || suppliedSignature.Length != 64)
+        return false;
+
+    var expectedBytes = System.Security.Cryptography.HMACSHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes(secret), rawBody);
+    var expectedSignature = Convert.ToHexString(expectedBytes).ToLowerInvariant();
+    var suppliedBytes = System.Text.Encoding.UTF8.GetBytes(suppliedSignature.ToLowerInvariant());
+    var expectedSignatureBytes = System.Text.Encoding.UTF8.GetBytes(expectedSignature);
+    return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(suppliedBytes, expectedSignatureBytes);
+}
+
+async Task ApplyV2FaultAsync(string operation, CancellationToken cancellationToken)
+{
+    string mode;
+    int delay;
+    string selectedOperation;
+    lock (v2FaultLock)
+    {
+        mode = v2FaultMode;
+        delay = v2DelaySeconds;
+        selectedOperation = v2FaultOperation;
+    }
+
+    if (selectedOperation != "all" && selectedOperation != operation)
+        return;
+    if (mode == "delay")
+        await Task.Delay(TimeSpan.FromSeconds(delay), cancellationToken);
+    if (mode == "outage")
+        throw new BillerUnavailableException($"v2 {operation}");
+}
+
 async Task ApplyFaultAsync(string operation, CancellationToken cancellationToken)
 {
     string mode;
@@ -117,3 +289,6 @@ record Payment(string PaymentReference, string BillerReference, string Status, s
 record ErrorResponse(string Code, string Message);
 record FaultRequest(string Mode, int? DelaySeconds, string Operation = "all");
 class BillerUnavailableException(string operation) : Exception($"ElectroCo is unavailable during {operation}.");
+
+record V2PaymentRequest(string ClientPaymentId, string MeterId, string InvoiceId, long AmountPiasters, string CurrencyCode);
+record V2FaultRequest(string Mode, int? DelaySeconds, string Operation = "all");
