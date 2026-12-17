@@ -130,14 +130,15 @@ class MockBillerIntegrationTests(unittest.TestCase):
 
         started = time.perf_counter()
         try:
-            request("POST", base + "/v1/payments", {
+            status, _ = request("POST", base + "/v1/payments", {
                 "paymentReference": "IT-HC2-001", "meterNumber": "MTR-100045",
                 "billReference": "ECO-BILL-2026-0001", "amount": 250, "currency": "EGP"
             }, timeout=16)
-            self.fail("Expected the injected 12-second payment delay")
         except TimeoutError:
-            self.fail("Client timeout occurred before the injected delay completed")
-        self.assertGreaterEqual(time.perf_counter() - started, 11.5)
+            self.fail("The payment request timed out before the configured 12-second delay completed")
+        elapsed_seconds = time.perf_counter() - started
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(elapsed_seconds, 11.5, f"Injected payment delay was only {elapsed_seconds:.2f} seconds")
 
         status, _ = request("POST", base + "/_admin/fault", {"mode": "http500", "operation": "inquiry"})
         self.assertEqual(status, 200)
@@ -172,7 +173,9 @@ class MockBillerIntegrationTests(unittest.TestCase):
             statuses = list(pool.map(inquiry, range(200)))
         elapsed = time.perf_counter() - started
         self.assertTrue(all(status == 200 for status in statuses))
-        print(f"AquaCo fast-mode throughput: {len(statuses) / elapsed:.1f} requests/second")
+        throughput = len(statuses) / elapsed
+        print(f"AquaCo fast-mode throughput: {throughput:.1f} requests/second")
+        self.assertGreaterEqual(throughput, 100, f"AquaCo fast mode achieved only {throughput:.1f} requests/second")
 
     def test_topupnet_retries_and_duplicate_callback_signature(self):
         global callback_failures_remaining
