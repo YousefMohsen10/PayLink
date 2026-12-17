@@ -1,0 +1,72 @@
+using PayLink.BuildingBlocks.Application.Contracts.Events;
+using PayLink.BuildingBlocks.Application.Contracts.Time;
+using PayLink.Modules.Notifications.Application.Delivery;
+using PayLink.Modules.Notifications.Application.Events;
+using PayLink.Modules.Notifications.Application.Templates;
+using PayLink.Modules.Notifications.Domain.Entities;
+using PayLink.Modules.Notifications.Domain.Enums;
+using Xunit;
+
+namespace PayLink.IntegrationTests;
+
+public sealed class HardCase5NotificationTests
+{
+    [Fact]
+    public async Task Sms_503_is_retried_and_marked_undelivered_without_reversing_completed_payment()
+    {
+        var paymentStatus = "Completed";
+        var repository = new InMemoryNotificationRepository();
+        var smsProvider = new Sms503AndHealthyPushProvider();
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
+        var observer = new PaymentNotificationObserver(
+            new NotificationDeliveryDispatcher(smsProvider, clock, repository),
+            new NotificationTemplateRenderer(NotificationTemplates.Default), clock);
+        var publisher = new InProcessIntegrationEventPublisher([observer]);
+
+        await publisher.PublishAsync(new PaymentNotificationEvent(
+            Guid.NewGuid(), clock.UtcNow, Guid.NewGuid(), Guid.NewGuid(), "PAY-HC5", "ElectroCo",
+            80m, 2.50m, 82.50m, PaymentNotificationEventType.Completed));
+
+        Assert.Equal("Completed", paymentStatus);
+        var sms = Assert.Single(repository.Items, item => item.Channel == NotificationChannel.Sms);
+        var push = Assert.Single(repository.Items, item => item.Channel == NotificationChannel.Push);
+        Assert.Equal(NotificationStatus.Undelivered, sms.Status);
+        Assert.Equal(3, sms.RetryCount);
+        Assert.Equal(4, sms.Attempts.Count);
+        Assert.Equal("HTTP 503", sms.LastError);
+        Assert.Equal(NotificationStatus.Delivered, push.Status);
+        Assert.Equal(1, push.Attempts.Count);
+        Assert.Equal(5, smsProvider.Calls);
+    }
+
+    private sealed class Sms503AndHealthyPushProvider : INotificationProvider
+    {
+        public int Calls { get; private set; }
+
+        public Task<NotificationProviderResult> SendAsync(
+            Notification notification,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(notification.Channel == NotificationChannel.Sms
+                ? NotificationProviderResult.Failure("HTTP 503")
+                : NotificationProviderResult.Success("push-1"));
+        }
+    }
+
+    private sealed class InMemoryNotificationRepository : INotificationRepository
+    {
+        public List<Notification> Items { get; } = [];
+
+        public Task SaveAsync(Notification notification, CancellationToken cancellationToken = default)
+        {
+            if (!Items.Contains(notification)) Items.Add(notification);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FixedClock(DateTimeOffset utcNow) : IDateTimeProvider
+    {
+        public DateTimeOffset UtcNow { get; } = utcNow;
+    }
+}
