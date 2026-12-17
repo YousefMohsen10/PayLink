@@ -19,11 +19,17 @@ public sealed class BillerRequiredField
         string? validationRegex,
         int displayOrder)
     {
+        BillerCatalogGuard.NotEmpty(billerRequiredFieldId, nameof(billerRequiredFieldId));
+        BillerCatalogGuard.NotEmpty(billerServiceId, nameof(billerServiceId));
+        BillerCatalogGuard.NotBlank(fieldName, nameof(fieldName));
+        BillerCatalogGuard.NotBlank(displayName, nameof(displayName));
+        BillerCatalogGuard.NotBlank(dataType, nameof(dataType));
+
         BillerRequiredFieldId = billerRequiredFieldId;
         BillerServiceId = billerServiceId;
-        FieldName = fieldName;
-        DisplayName = displayName;
-        DataType = dataType;
+        FieldName = fieldName.Trim();
+        DisplayName = displayName.Trim();
+        DataType = dataType.Trim();
         IsRequired = isRequired;
         ValidationRegex = validationRegex;
         DisplayOrder = displayOrder;

@@ -22,11 +22,17 @@ public sealed class BillerService
         bool supportsInquiry,
         DateTime createdAtUtc)
     {
+        BillerCatalogGuard.NotEmpty(billerServiceId, nameof(billerServiceId));
+        BillerCatalogGuard.NotEmpty(billerId, nameof(billerId));
+        BillerCatalogGuard.NotBlank(serviceCode, nameof(serviceCode));
+        BillerCatalogGuard.NotBlank(name, nameof(name));
+        BillerCatalogGuard.AmountRange(minimumAmount, maximumAmount);
+
         BillerServiceId = billerServiceId;
         BillerId = billerId;
-        ServiceCode = serviceCode;
-        Name = name;
-        Description = description;
+        ServiceCode = serviceCode.Trim().ToUpperInvariant();
+        Name = name.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         MinimumAmount = minimumAmount;
         MaximumAmount = maximumAmount;
         SupportsInquiry = supportsInquiry;
@@ -46,6 +52,33 @@ public sealed class BillerService
     public DateTime CreatedAtUtc { get; private set; }
     public Biller Biller { get; private set; } = null!;
     public IReadOnlyCollection<BillerRequiredField> RequiredFields => _requiredFields;
+
+    public void Update(string name, string? description, decimal minimumAmount, decimal maximumAmount, bool supportsInquiry)
+    {
+        BillerCatalogGuard.NotBlank(name, nameof(name));
+        BillerCatalogGuard.AmountRange(minimumAmount, maximumAmount);
+
+        Name = name.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        MinimumAmount = minimumAmount;
+        MaximumAmount = maximumAmount;
+        SupportsInquiry = supportsInquiry;
+    }
+
+    public void Enable() => Status = BillerServiceStatus.Active;
+
+    public void Disable() => Status = BillerServiceStatus.Disabled;
+
+    public void AddRequiredField(BillerRequiredField field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (field.BillerServiceId != BillerServiceId)
+        {
+            throw new ArgumentException("Required field must belong to this service.", nameof(field));
+        }
+
+        _requiredFields.Add(field);
+    }
 }
 
 public enum BillerServiceStatus { Active, Disabled }
