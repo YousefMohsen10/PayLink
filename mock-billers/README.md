@@ -59,3 +59,21 @@ docker build -t paylink-smsgateway ./mock-billers/SmsGateway
 ```
 
 The services are not added to the root Docker Compose file in this change; Compose wiring remains a separate integration step.
+
+## Integration tests
+
+The integration test suite starts all four services locally, exercises fault injection, validates TopUpNet callback signatures and retries, checks that SMS failures are not recorded, and reports AquaCo fast-mode throughput.
+
+Requirements: .NET 10 SDK and Python 3.12 or later.
+
+Run from the repository root:
+
+```sh
+dotnet build mock-billers/ElectroCo/ElectroCo.csproj --configuration Release
+dotnet build mock-billers/AquaCo/AquaCo.csproj --configuration Release
+dotnet build mock-billers/TopUpNet/TopUpNet.csproj --configuration Release
+dotnet build mock-billers/SmsGateway/SmsGateway.csproj --configuration Release
+python mock-billers/tests/integration_tests.py
+```
+
+The test runner starts and stops the service processes automatically. It uses local ports 5101-5104 and callback port 5199; make sure those ports are available.
