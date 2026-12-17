@@ -9,9 +9,13 @@ public sealed class Wallet
 
     public Wallet(Guid walletId, Guid accountId, DateTime createdAtUtc, string currencyCode = "EGP")
     {
+        Ensure.NotEmpty(walletId, nameof(walletId));
+        Ensure.NotEmpty(accountId, nameof(accountId));
+        Ensure.NotBlank(currencyCode, nameof(currencyCode));
+
         WalletId = walletId;
         AccountId = accountId;
-        CurrencyCode = currencyCode;
+        CurrencyCode = currencyCode.Trim().ToUpperInvariant();
         Status = WalletStatus.Active;
         CreatedAtUtc = createdAtUtc;
     }

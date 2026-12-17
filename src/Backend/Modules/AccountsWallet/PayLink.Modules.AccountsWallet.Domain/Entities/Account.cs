@@ -18,10 +18,15 @@ public sealed class Account
         AccountRole role,
         DateTime createdAtUtc)
     {
+        Ensure.NotEmpty(accountId, nameof(accountId));
+        Ensure.NotBlank(fullName, nameof(fullName));
+        Ensure.NotBlank(email, nameof(email));
+        Ensure.NotBlank(passwordHash, nameof(passwordHash));
+
         AccountId = accountId;
-        FullName = fullName;
-        Email = email;
-        PhoneNumber = phoneNumber;
+        FullName = fullName.Trim();
+        Email = email.Trim();
+        PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
         PasswordHash = passwordHash;
         Role = role;
         VerificationTier = VerificationTier.Basic;
@@ -57,9 +62,11 @@ public sealed class Account
 
     public void Block(DateTime? blockedUntilUtc, string reason, DateTime utcNow)
     {
+        Ensure.NotBlank(reason, nameof(reason));
+
         Status = AccountStatus.Blocked;
         BlockedUntilUtc = blockedUntilUtc;
-        BlockReason = reason;
+        BlockReason = reason.Trim();
         UpdatedAtUtc = utcNow;
     }
 
@@ -69,6 +76,33 @@ public sealed class Account
         BlockedUntilUtc = null;
         BlockReason = null;
         UpdatedAtUtc = utcNow;
+    }
+}
+
+internal static class Ensure
+{
+    public static void NotEmpty(Guid value, string parameterName)
+    {
+        if (value == Guid.Empty)
+        {
+            throw new Exceptions.AccountsWalletDomainException("INVALID_IDENTIFIER", $"{parameterName} must not be empty.");
+        }
+    }
+
+    public static void NotBlank(string? value, string parameterName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new Exceptions.AccountsWalletDomainException("REQUIRED_VALUE", $"{parameterName} is required.");
+        }
+    }
+
+    public static void Positive(decimal value, string parameterName)
+    {
+        if (value <= 0m)
+        {
+            throw new Exceptions.AccountsWalletDomainException("INVALID_AMOUNT", $"{parameterName} must be greater than zero.");
+        }
     }
 }
 

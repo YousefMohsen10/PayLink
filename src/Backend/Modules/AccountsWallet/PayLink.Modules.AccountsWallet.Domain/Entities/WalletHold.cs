@@ -6,11 +6,17 @@ public sealed class WalletHold
 
     public WalletHold(Guid walletHoldId, Guid walletId, Guid paymentId, decimal amount, DateTime createdAtUtc, string currencyCode = "EGP")
     {
+        Ensure.NotEmpty(walletHoldId, nameof(walletHoldId));
+        Ensure.NotEmpty(walletId, nameof(walletId));
+        Ensure.NotEmpty(paymentId, nameof(paymentId));
+        Ensure.Positive(amount, nameof(amount));
+        Ensure.NotBlank(currencyCode, nameof(currencyCode));
+
         WalletHoldId = walletHoldId;
         WalletId = walletId;
         PaymentId = paymentId;
         Amount = amount;
-        CurrencyCode = currencyCode;
+        CurrencyCode = currencyCode.Trim().ToUpperInvariant();
         Status = WalletHoldStatus.Active;
         CreatedAtUtc = createdAtUtc;
     }

@@ -18,6 +18,12 @@ public sealed class LedgerEntry
         Guid? walletHoldId = null,
         Guid? refundRequestId = null)
     {
+        Ensure.NotEmpty(ledgerEntryId, nameof(ledgerEntryId));
+        Ensure.NotEmpty(walletId, nameof(walletId));
+        Ensure.Positive(amount, nameof(amount));
+        Ensure.NotBlank(reference, nameof(reference));
+        Ensure.NotBlank(currencyCode, nameof(currencyCode));
+
         LedgerEntryId = ledgerEntryId;
         WalletId = walletId;
         PaymentId = paymentId;
@@ -26,9 +32,9 @@ public sealed class LedgerEntry
         EntryType = entryType;
         Direction = direction;
         Amount = amount;
-        CurrencyCode = currencyCode;
-        Reference = reference;
-        Description = description;
+        CurrencyCode = currencyCode.Trim().ToUpperInvariant();
+        Reference = reference.Trim();
+        Description = description?.Trim() ?? string.Empty;
         CreatedAtUtc = createdAtUtc;
     }
 
