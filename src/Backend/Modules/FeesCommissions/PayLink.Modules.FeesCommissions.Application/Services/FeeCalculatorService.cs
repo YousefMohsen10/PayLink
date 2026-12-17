@@ -2,6 +2,8 @@ using PayLink.BuildingBlocks.Application.Contracts.Fees;
 using PayLink.Modules.FeesCommissions.Application.Abstractions;
 using PayLink.Modules.FeesCommissions.Domain.Entities;
 using PayLink.Modules.FeesCommissions.Domain.Exceptions;
+using PayLink.Modules.FeesCommissions.Domain.Strategies;
+using PayLink.Modules.FeesCommissions.Domain.ValueObjects;
 
 namespace PayLink.Modules.FeesCommissions.Application.Services;
 
@@ -10,11 +12,7 @@ public sealed class FeeCalculatorService(IFeeRuleRepository repository) : IFeeCa
     public async Task<FeeQuote> CalculateAsync(FeeCalculationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        if (request.BillAmount <= 0m)
-        {
-            throw new FeesDomainException("INVALID_BILL_AMOUNT", "Bill amount must be greater than zero.");
-        }
+        MoneyRounding.EnsurePositiveBillAmount(request.BillAmount);
 
         var billerCode = request.BillerCode?.Trim().ToUpperInvariant()
             ?? throw new FeesDomainException("INVALID_BILLER_CODE", "Biller code is required.");
@@ -22,19 +20,18 @@ public sealed class FeeCalculatorService(IFeeRuleRepository repository) : IFeeCa
         var rule = await repository.GetActiveRuleAsync(billerCode, request.OccurredAtUtc, cancellationToken)
             ?? throw new FeesDomainException("FEE_RULE_NOT_FOUND", $"No active fee rule configured for biller '{billerCode}'.");
 
-        var standardFee = rule.CalculateStandardFee(request.BillAmount);
         var activePromo = await repository.GetActivePromotionForBillerAsync(billerCode, request.OccurredAtUtc, cancellationToken);
+        var strategy = FeeStrategyResolver.ResolveWithOptionalPromotion(rule, activePromo, request.OccurredAtUtc);
 
         decimal effectiveFee;
         decimal promoApplied;
-        if (activePromo is not null && activePromo.IsActiveAt(request.OccurredAtUtc))
+        if (strategy is PromotionFeeStrategy promoStrategy)
         {
-            effectiveFee = activePromo.ApplyOverride(standardFee);
-            promoApplied = decimal.Round(Math.Max(0m, standardFee - effectiveFee), 2, MidpointRounding.AwayFromZero);
+            (effectiveFee, promoApplied) = promoStrategy.CalculateWithDiscount(request.BillAmount);
         }
         else
         {
-            effectiveFee = standardFee;
+            effectiveFee = strategy.Calculate(request.BillAmount);
             promoApplied = 0.00m;
         }
 
