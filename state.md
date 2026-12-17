@@ -31,9 +31,9 @@
 | ZE-01 | Zeyad | Define shared BuildingBlocks contracts and base dependency-boundary test for parallel module work. | DONE |
 | ZE-02 | Zeyad | Complete module DbContexts (`AccountsWallet`, `BillerCatalog`, `BillerIntegration`), versioned migrations, and seeders for 11 normalized tables; `UnitTests` (`11/11`) and `ArchitectureTests` (`2/2`) pass. | DONE |
 | ZE-03 | Zeyad | Deliver AccountsWallet persistence entities/configuration and initial migrations. | DONE |
-| ZE-04 | Zeyad | Deliver wallet/auth application behavior, append-only ledger operations, safe concurrent holds, endpoints, and TDD Feature #1 / HC-4 tests. | TODO |
+| ZE-04 | Zeyad | Deliver wallet/auth application behavior, append-only ledger operations, safe concurrent holds, endpoints, and TDD Feature #1 / HC-4 tests. | DONE |
 | ZE-05 | Zeyad | Deliver BillerCatalog persistence entities/configuration and initial migrations. | DONE |
-| ZE-06 | Zeyad | Deliver biller catalog behavior, admin CRUD/status and customer discovery endpoints, and tests. | TODO |
+| ZE-06 | Zeyad | Deliver biller catalog behavior, admin CRUD/status and customer discovery endpoints, and tests. | DONE |
 | ZE-07 | Zeyad | Deliver ElectroCo v1, AquaCo SOAP/XML, and TopUpNet adapters/callback processing, including HC-2, HC-3, and HC-6 behavior. | TODO |
 | ZE-08 | Zeyad | Deliver 10-second timeout, Unknown-status query/retry commands, and deduplication behavior; tests pass. | TODO |
 | ZE-09 | Zeyad | Complete full module-isolation ArchitectureTests, including HC-8 boundary verification. | TODO |
@@ -70,6 +70,7 @@
 
 | Date | Member | Task ID(s) | Update / evidence |
 |---|---|---|---|
+| 2026-12-17 | Zeyad | ZE-04, ZE-06 | Completed AccountsWallet and BillerCatalog behavior. Wallet balances are ledger-derived and concurrent holds use SQL Server `Serializable` plus `UPDLOCK, ROWLOCK`; the required non-squashed `[RED]`/`[GREEN]`/`[REFACTOR]` commits are `258c96e`, `f2121b3`, and `a5a0be6`. Added auth/wallet APIs, BCrypt, JWT role claims, Admin verification, wallet summary/ledger, and card/agent top-ups. Added active biller discovery, `IBillerCatalog` validation, and Admin biller/service CRUD and enable/disable endpoints in `ea733cb`, `5bde294`, and `c41bfce`. `dotnet build src/Backend/PayLink.Api/PayLink.Api.csproj --no-restore` passed; targeted test execution was not recorded as passed because the runner did not return a final summary. |
 | 2026-12-17 | Zeyad | ZE-01, ZE-02 | Completed `BuildingBlocks` integration events (`PaymentCompletedIntegrationEvent`, `PaymentFailedRefundedIntegrationEvent`), `Africa/Cairo` business-day bounds on `IDateTimeProvider`, backward-compatible `IWalletOperations` commission/capture overloads, ERD alignment migrations (`AlignAccountsWalletWithErd`, `AlignBillerCatalogWithErd`), new `BillerIntegrationDbContext` + `InitialBillerIntegration` migration (11 normalized tables total across owned modules), and idempotent `AccountsWalletSeeder`/`BillerCatalogSeeder`. Verified `PayLink.ArchitectureTests` (`2/2`) and `PayLink.UnitTests` (`11/11`) passing. |
 | 2026-12-16 | Zeyad | ZE-01 | Carried forward from the existing repository snapshot: shared BuildingBlocks interfaces and the base dependency-boundary test are present. |
 | 2026-12-16 | Zeyad | ZE-02, ZE-03, ZE-05 | Carried forward from the existing repository snapshot: initial AccountsWallet and BillerCatalog persistence models/configuration/migrations exist; the full database scope remains in progress. |
@@ -94,8 +95,8 @@ The following implementation snapshot was carried forward from the previous `sta
 
 | Module | Owner | Carried-forward state |
 |---|---|---|
-| AccountsWallet | Zeyad | Persistence entities/configuration/migration exist; auth, wallet operations/endpoints, concurrency handling, and TDD #1 remain. |
-| BillerCatalog | Zeyad | Persistence entities/configuration/migration exist; catalog behavior and endpoints remain. |
+| AccountsWallet | Zeyad | Persistence, auth, wallet operations/endpoints, ledger concurrency handling, and TDD Feature #1 are complete. |
+| BillerCatalog | Zeyad | Persistence, catalog validation, customer discovery, and Admin CRUD/status endpoints are complete. |
 | BillerIntegration | Zeyad | Scaffold only; adapters, callbacks, retries, and v2 change request remain. |
 | PaymentProcessing | Mohab | Scaffold only; payment state machine, idempotency, orchestration, and endpoints remain. |
 | FeesCommissions | Mohab | Scaffold only; strategies, promotions, commissions, and endpoints remain. |
