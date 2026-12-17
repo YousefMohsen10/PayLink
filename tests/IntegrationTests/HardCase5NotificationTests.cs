@@ -6,6 +6,8 @@ using PayLink.Modules.Notifications.Application.Events;
 using PayLink.Modules.Notifications.Application.Templates;
 using PayLink.Modules.Notifications.Domain.Entities;
 using PayLink.Modules.Notifications.Domain.Enums;
+using PayLink.Modules.Notifications.Infrastructure.Delivery;
+using System.Net;
 using Xunit;
 
 namespace PayLink.IntegrationTests;
@@ -16,7 +18,9 @@ public sealed class HardCase5NotificationTests
     public async Task Sms_503_is_retried_and_marked_undelivered_without_reversing_completed_payment()
     {
         var repository = new InMemoryNotificationRepository();
-        var smsProvider = new Sms503AndHealthyPushProvider();
+        var gateway = new Sms503AndHealthyPushGateway();
+        using var httpClient = new HttpClient(gateway);
+        var smsProvider = new HttpNotificationProvider(httpClient, new Uri("http://mock-sms/api/notifications"));
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
         var observer = new PaymentNotificationObserver(
             new NotificationDeliveryDispatcher(smsProvider, clock, repository),
@@ -36,7 +40,7 @@ public sealed class HardCase5NotificationTests
         Assert.Equal("HTTP 503", sms.LastError);
         Assert.Equal(NotificationStatus.Delivered, push.Status);
         Assert.Single(push.Attempts);
-        Assert.Equal(5, smsProvider.Calls);
+        Assert.Equal(5, gateway.Calls);
         Assert.Equal(5, repository.Saves[sms.NotificationId]);
         Assert.Equal(2, repository.Saves[push.NotificationId]);
     }
@@ -46,7 +50,7 @@ public sealed class HardCase5NotificationTests
     {
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
         var observer = new PaymentNotificationObserver(
-            new NotificationDeliveryDispatcher(new Sms503AndHealthyPushProvider(), clock, new ThrowingNotificationRepository()),
+            new NotificationDeliveryDispatcher(new AlwaysSuccessfulProvider(), clock, new ThrowingNotificationRepository()),
             new NotificationTemplateRenderer(NotificationTemplates.Default), clock);
         var publisher = new InProcessIntegrationEventPublisher([observer]);
 
@@ -67,18 +71,24 @@ public sealed class HardCase5NotificationTests
         return committedPaymentStatus;
     }
 
-    private sealed class Sms503AndHealthyPushProvider : INotificationProvider
+    private sealed class Sms503AndHealthyPushGateway : HttpMessageHandler
     {
         public int Calls { get; private set; }
 
-        public Task<NotificationProviderResult> SendAsync(
-            Notification notification,
-            CancellationToken cancellationToken = default)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
             Calls++;
-            return Task.FromResult(notification.Channel == NotificationChannel.Sms
-                ? NotificationProviderResult.Failure("HTTP 503")
-                : NotificationProviderResult.Success("push-1"));
+            var content = await request.Content!.ReadAsStringAsync(cancellationToken);
+            if (content.Contains("\"channel\":\"Sms\"", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            }
+
+            var response = new HttpResponseMessage(HttpStatusCode.Accepted);
+            response.Headers.Add("X-Provider-Reference", "push-1");
+            return response;
         }
     }
 
@@ -99,6 +109,13 @@ public sealed class HardCase5NotificationTests
     {
         public Task SaveAsync(Notification notification, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("database unavailable");
+    }
+
+    private sealed class AlwaysSuccessfulProvider : INotificationProvider
+    {
+        public Task<NotificationProviderResult> SendAsync(
+            Notification notification,
+            CancellationToken cancellationToken = default) => Task.FromResult(NotificationProviderResult.Success());
     }
 
     private sealed class FixedClock(DateTimeOffset utcNow) : IDateTimeProvider
