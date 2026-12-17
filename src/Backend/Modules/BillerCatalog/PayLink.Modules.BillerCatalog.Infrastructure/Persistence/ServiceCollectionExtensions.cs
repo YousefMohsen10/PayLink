@@ -17,6 +17,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBillerCatalogRepository, EfBillerCatalogRepository>();
         services.AddScoped<IBillerCatalog, BillerCatalogService>();
         services.AddScoped<BillerCatalogService>();
+        services.AddScoped<BillerCatalogAdministrationService>();
         return services;
     }
 }

@@ -30,7 +30,17 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddAccountsWalletPersistence(connectionString);
-        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        var jwtSection = configuration.GetSection(JwtOptions.SectionName);
+        services.Configure<JwtOptions>(options =>
+        {
+            options.Issuer = jwtSection["Issuer"] ?? options.Issuer;
+            options.Audience = jwtSection["Audience"] ?? options.Audience;
+            options.SigningKey = jwtSection["SigningKey"] ?? options.SigningKey;
+            if (int.TryParse(jwtSection["ExpirationMinutes"], out var expirationMinutes) && expirationMinutes > 0)
+            {
+                options.ExpirationMinutes = expirationMinutes;
+            }
+        });
         services.TryAddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();

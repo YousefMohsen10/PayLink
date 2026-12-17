@@ -12,5 +12,7 @@ public interface IBillerCatalogRepository
     Task AddBillerAsync(Biller biller, CancellationToken cancellationToken = default);
     Task AddServiceAsync(BillerService service, CancellationToken cancellationToken = default);
     Task AddRequiredFieldsAsync(IEnumerable<BillerRequiredField> fields, CancellationToken cancellationToken = default);
+    void RemoveBiller(Biller biller);
+    void RemoveService(BillerService service);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

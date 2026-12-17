@@ -63,5 +63,9 @@ public sealed class EfBillerCatalogRepository(BillerCatalogDbContext dbContext) 
     public async Task AddRequiredFieldsAsync(IEnumerable<BillerRequiredField> fields, CancellationToken cancellationToken = default)
         => await dbContext.BillerRequiredFields.AddRangeAsync(fields, cancellationToken);
 
+    public void RemoveBiller(Biller biller) => dbContext.Billers.Remove(biller);
+
+    public void RemoveService(BillerService service) => dbContext.BillerServices.Remove(service);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) => dbContext.SaveChangesAsync(cancellationToken);
 }
