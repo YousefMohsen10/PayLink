@@ -21,6 +21,7 @@ SERVICES = {
     "SmsGateway": ("mock-billers/SmsGateway/SmsGateway.csproj", "http://127.0.0.1:5104"),
 }
 CALLBACK_SECRET = "integration-test-secret"
+ELECTROCO_V2_SECRET = "electroco-v2-integration-secret"
 callback_events = []
 callback_lock = threading.Lock()
 callback_event = threading.Event()
@@ -57,6 +58,16 @@ def request(method, url, payload=None, timeout=20):
         return error.code, error.read()
 
 
+def request_raw(method, url, body=b"", headers=None, timeout=20):
+    req = Request(url, data=body if method.upper() != "GET" else None, method=method,
+                  headers=headers or {})
+    try:
+        with urlopen(req, timeout=timeout) as response:
+            return response.status, response.read()
+    except HTTPError as error:
+        return error.code, error.read()
+
+
 def wait_for_health(base_url, process, timeout=45):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -77,7 +88,7 @@ class MockBillerIntegrationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.processes = []
         envs = {
-            "ElectroCo": {},
+            "ElectroCo": {"ELECTROCO_V2_HMAC_SECRET": ELECTROCO_V2_SECRET},
             "AquaCo": {"AQUACO_FAST_MODE": "true"},
             "TopUpNet": {
                 "TOPUPNET_CALLBACK_SECRET": CALLBACK_SECRET,
@@ -157,6 +168,68 @@ class MockBillerIntegrationTests(unittest.TestCase):
         status, _ = request("GET", base + "/v1/payments/UNKNOWN-REFERENCE")
         self.assertEqual(status, 404, "Inquiry-only outage affected payment status")
         request("POST", base + "/_admin/fault", {"mode": "none"})
+
+    def test_electroco_v2_integer_piasters_hmac_and_fault_toggles(self):
+        base = SERVICES["ElectroCo"][1]
+
+        status, body = request("GET", base + "/v2/bills/MTR-100046")
+        self.assertEqual(status, 200)
+        bill = json.loads(body)
+        self.assertEqual(bill["meterId"], "MTR-100046")
+        self.assertEqual(bill["invoiceId"], "ECO-BILL-2026-0002")
+        self.assertEqual(bill["amountPiasters"], 35000)
+        self.assertEqual(bill["currencyCode"], "EGP")
+        self.assertIn("paymentStatus", bill)
+        self.assertNotIn("amount", bill)
+
+        payload = {
+            "clientPaymentId": "IT-ELECTROCO-V2-001",
+            "meterId": "MTR-100046",
+            "invoiceId": "ECO-BILL-2026-0002",
+            "amountPiasters": 35000,
+            "currencyCode": "EGP"
+        }
+        raw_body = json.dumps(payload, separators=(",", ":")).encode()
+        signature = hmac.new(ELECTROCO_V2_SECRET.encode(), raw_body, hashlib.sha256).hexdigest()
+        headers = {"Content-Type": "application/json", "X-ElectroCo-Signature": signature}
+
+        status, body = request_raw("POST", base + "/v2/payments", raw_body, {
+            "Content-Type": "application/json",
+            "X-ElectroCo-Signature": "0" * 64
+        })
+        self.assertEqual(status, 401)
+        self.assertEqual(json.loads(body)["errorCode"], "INVALID_SIGNATURE")
+
+        status, body = request_raw("POST", base + "/v2/payments", raw_body, headers)
+        self.assertEqual(status, 200)
+        payment = json.loads(body)
+        self.assertEqual(payment["clientPaymentId"], payload["clientPaymentId"])
+        self.assertEqual(payment["amountPiasters"], 35000)
+        self.assertEqual(payment["currencyCode"], "EGP")
+        self.assertIn("providerPaymentId", payment)
+        self.assertIn("paymentStatus", payment)
+        self.assertNotIn("amount", payment)
+
+        status, body = request("GET", base + "/v2/payments/IT-ELECTROCO-V2-001")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["amountPiasters"], 35000)
+
+        status, _ = request("POST", base + "/_admin/v2/fault", {
+            "mode": "delay", "delaySeconds": 1, "operation": "inquiry"
+        })
+        self.assertEqual(status, 200)
+        started = time.perf_counter()
+        status, _ = request("GET", base + "/v2/bills/MTR-100045")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(time.perf_counter() - started, 0.9)
+
+        status, _ = request("POST", base + "/_admin/v2/fault", {
+            "mode": "outage", "operation": "inquiry"
+        })
+        self.assertEqual(status, 200)
+        status, body = request("GET", base + "/v2/bills/MTR-100045")
+        self.assertEqual(status, 500)
+        request("POST", base + "/_admin/v2/fault", {"mode": "none"})
 
     def test_aquaco_soap_fault_and_fast_mode_throughput(self):
         base = SERVICES["AquaCo"][1]
