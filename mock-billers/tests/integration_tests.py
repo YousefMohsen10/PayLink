@@ -128,6 +128,16 @@ class MockBillerIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertLess(time.perf_counter() - started, 2, "Payment-only delay affected inquiry")
 
+        timeout_started = time.perf_counter()
+        with self.assertRaises(TimeoutError, msg="A client timeout shorter than the 12-second delay should expire"):
+            request("POST", base + "/v1/payments", {
+                "paymentReference": "IT-HC2-TIMEOUT", "meterNumber": "MTR-100045",
+                "billReference": "ECO-BILL-2026-0001", "amount": 250, "currency": "EGP"
+            }, timeout=2)
+        timeout_elapsed = time.perf_counter() - timeout_started
+        self.assertGreaterEqual(timeout_elapsed, 1.5)
+        self.assertLess(timeout_elapsed, 6, f"Client timeout took unexpectedly long: {timeout_elapsed:.2f} seconds")
+
         started = time.perf_counter()
         try:
             status, _ = request("POST", base + "/v1/payments", {
