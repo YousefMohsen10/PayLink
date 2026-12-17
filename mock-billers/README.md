@@ -25,6 +25,30 @@ Sample meter: `MTR-100045`.
 
 Payment references are idempotent. Repeated requests return the original result.
 
+### ElectroCo v2 (provisional mock contract)
+
+The v2 routes are additive; the v1 routes and payloads remain unchanged.
+
+- `GET /v2/bills/{meterId}` returns renamed fields: `meterId`, `invoiceId`, `amountPiasters`, `currencyCode`, and `paymentStatus`.
+- `POST /v2/payments` accepts `clientPaymentId`, `meterId`, `invoiceId`, `amountPiasters` (positive integer), and `currencyCode`.
+- `GET /v2/payments/{clientPaymentId}` returns `clientPaymentId`, `providerPaymentId`, `paymentStatus`, and `amountPiasters`.
+- Payment requests must include `X-ElectroCo-Signature`, a lowercase hexadecimal HMAC-SHA256 of the exact raw UTF-8 request body, using `ELECTROCO_V2_HMAC_SECRET`. The comparison is constant-time. Missing or invalid signatures return HTTP 401; a missing server secret returns HTTP 503.
+- `POST /_admin/v2/fault` accepts `none`, `delay`, or `outage`, optionally scoped to `inquiry`, `payment`, or `status`. Delay values must be between 1 and 60 seconds.
+
+Example payment body:
+
+```json
+{
+  "clientPaymentId": "PAY-CLIENT-001",
+  "meterId": "MTR-100046",
+  "invoiceId": "ECO-BILL-2026-0002",
+  "amountPiasters": 35000,
+  "currencyCode": "EGP"
+}
+```
+
+This field naming and signing convention is an implementation proposal for the mock contract, not a claim of provider approval. Confirm it with the BillerIntegration owner before treating it as the external ElectroCo contract.
+
 ## AquaCo
 
 Sample account: `AQUA-200045`.
@@ -62,7 +86,7 @@ The services are not added to the root Docker Compose file in this change; Compo
 
 ## Integration tests
 
-The integration test suite starts all four services locally, exercises fault injection (including the ElectroCo HC-2 client timeout against a 12-second injected delay), validates TopUpNet callback signatures and retries, checks that SMS failures are not recorded, and asserts AquaCo fast-mode throughput of at least 100 requests per second.
+The integration test suite starts all four services locally, exercises ElectroCo v2 integer-piaster payloads, valid/invalid HMAC signatures and v2 delay/outage controls, as well as fault injection (including the ElectroCo HC-2 client timeout against a 12-second injected delay), validates TopUpNet callback signatures and retries, checks that SMS failures are not recorded, and asserts AquaCo fast-mode throughput of at least 100 requests per second.
 
 Requirements: .NET 10 SDK and Python 3.12 or later.
 
