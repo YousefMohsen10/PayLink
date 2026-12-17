@@ -21,7 +21,7 @@ Sample meter: `MTR-100045`.
 - `POST /v1/payments`
 - `GET /v1/payments/{paymentReference}`
 - `GET /v1/settlement/{yyyy-MM-dd}`
-- `POST /_admin/fault` with `{"mode":"none"}`, `{"mode":"delay","delaySeconds":12}`, or `{"mode":"http500"}`
+- `POST /_admin/fault` with `{"mode":"none"}`, `{"mode":"delay","delaySeconds":12,"operation":"payment"}`, or `{"mode":"http500","operation":"all"}`. Supported operations are `all`, `inquiry`, `payment`, and `status`; omitting `operation` keeps the default `all` scope.
 
 Payment references are idempotent. Repeated requests return the original result.
 
@@ -39,7 +39,7 @@ Configure latency with `AQUACO_LATENCY_SECONDS` (default: 3). Set `AQUACO_FAST_M
 - `GET /topup/{paymentReference}` reports the mock's latest delivery status.
 - `POST /_admin/fault` with `{"duplicateSuccessCallbacks":true,"callbackOutcome":"success"}` enables duplicate success delivery. Set `callbackOutcome` to `failed` to simulate a failed top-up callback.
 
-The callback payload is signed with HMAC-SHA256 and sent in `X-TopUpNet-Signature`. The provisional canonical payload is the exact UTF-8 JSON body sent over HTTP. Configure the shared secret with `TOPUPNET_CALLBACK_SECRET` and the callback delay with `TOPUPNET_PROCESSING_DELAY_SECONDS` (default: 5). The signature header and canonicalization are provisional until confirmed with the BillerIntegration owner. The callback outcome is deterministic success in this initial mock version.
+The callback payload is signed with HMAC-SHA256 and sent in `X-TopUpNet-Signature`. The provisional canonical payload is the exact UTF-8 JSON body sent over HTTP. Configure the shared secret with `TOPUPNET_CALLBACK_SECRET` and the callback delay with `TOPUPNET_PROCESSING_DELAY_SECONDS` (default: 5). Failed HTTP responses and transport errors are retried with bounded exponential backoff. Configure retries with `TOPUPNET_CALLBACK_MAX_ATTEMPTS` (default: 3, maximum: 10) and `TOPUPNET_CALLBACK_RETRY_DELAY_MS` (default: 250). A payment remains `accepted` if callback delivery exhausts its retries, so the caller can reconcile it later. Duplicate-success mode sends the same callback payload twice; each delivery has its own retry budget. The signature header and canonicalization are provisional until confirmed with the BillerIntegration owner.
 
 ## SmsGateway
 
