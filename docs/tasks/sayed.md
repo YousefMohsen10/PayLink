@@ -13,8 +13,8 @@
 
 ## Tasks
 
-- [ ] **SA-01 — Notifications Observer and TDD Feature #4**
-  - Status: IN PROGRESS
+- [x] **SA-01 — Notifications Observer and TDD Feature #4**
+  - Status: DONE
   - Implement the in-process Observer, event templates, delivery attempts, and at most 3 retries ending in `Undelivered`.
   - **Done when:** Notification provider failure never reverses payment completion; retry attempts are recorded; HC-5 passes; separate `[RED]`, `[GREEN]`, `[REFACTOR]` commits are visible.
 
