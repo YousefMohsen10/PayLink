@@ -62,7 +62,7 @@ The services are not added to the root Docker Compose file in this change; Compo
 
 ## Integration tests
 
-The integration test suite starts all four services locally, exercises fault injection, validates TopUpNet callback signatures and retries, checks that SMS failures are not recorded, and reports AquaCo fast-mode throughput.
+The integration test suite starts all four services locally, exercises fault injection (including the ElectroCo HC-2 client timeout against a 12-second injected delay), validates TopUpNet callback signatures and retries, checks that SMS failures are not recorded, and asserts AquaCo fast-mode throughput of at least 100 requests per second.
 
 Requirements: .NET 10 SDK and Python 3.12 or later.
 
