@@ -40,7 +40,7 @@
 | ZE-10 | Zeyad | After v1 is merged and passing, deliver the isolated ElectroCo v2 change request and exact diff proof. | TODO |
 | ZE-11 | Zeyad | Expand ADR-001, add ADR-004 data ownership, complete Adapter/Factory/Command dossiers, and add at least 2 prompt-log entries (at least 2 Rejected/Fixed). | TODO |
 | YO-01 | Youssef | Add `.env.example` and complete Compose wiring for the required application and infrastructure services. | IN PROGRESS |
-| YO-02 | Youssef | Deliver controllable ElectroCo v1, AquaCo SOAP/XML, TopUpNet async, and Mock SMS services with Docker support and required fault toggles. | IN PROGRESS |
+| YO-02 | Youssef | Deliver controllable ElectroCo v1, AquaCo SOAP/XML, TopUpNet async, and Mock SMS services with Docker support and required fault toggles. | DONE |
 | YO-03 | Youssef | Add ElectroCo v2 mock routes, renamed fields, piasters, HMAC verification, and the 12-second/outage test toggles. | DONE |
 | YO-04 | Youssef | Wire API host composition, module registration, auth/RBAC and error handling; expose at least 20 working OpenAPI endpoints. | TODO |
 | YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | TODO |
@@ -74,7 +74,7 @@
 | 2026-12-16 | Zeyad | ZE-02, ZE-03, ZE-05 | Carried forward from the existing repository snapshot: initial AccountsWallet and BillerCatalog persistence models/configuration/migrations exist; the full database scope remains in progress. |
 | 2026-12-16 | Team | — | Created the global task register and member checklists from the Phase 2 execution playbook. Future progress must be recorded here and in the matching member checklist. |
 | 2026-12-17 | Youssef | YO-01 | Added SQL Server, backend, frontend, and four mock billers to Compose; added `.env.example` and Compose config validation. RabbitMQ wiring and container-start verification remain. |
-| 2026-12-17 | Youssef | YO-02 | Added AquaCo `BILLER_REFUSED` fault toggle and integration coverage; HC-3 verification is awaiting CI. Other listed mock fault/load/inspection checks are present in `mock-billers/tests/integration_tests.py`. |
+| 2026-12-17 | Youssef | YO-02 | Added AquaCo `BILLER_REFUSED` fault toggle and integration coverage. CI run [50051151856](https://github.com/YousefMohsen10/PayLink/actions/runs/50051151856) passed Frontend, Backend, Mock Billers Integration, and Docker images; mock fault/load/inspection acceptance checks are covered. |
 | 2026-12-17 | Youssef | YO-03 | Added ElectroCo v2 routes, integer piasters, HMAC validation, scoped delay/outage toggles, and contract tests. CI run 50046801804 passed all four jobs; external provider contract approval remains a handoff, not part of mock implementation completion. |
 
 ## Repository Snapshot and Current Scope
