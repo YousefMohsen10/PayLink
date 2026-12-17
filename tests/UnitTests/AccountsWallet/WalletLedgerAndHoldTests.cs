@@ -287,7 +287,7 @@ public sealed class WalletLedgerAndHoldTests
             var entries = LedgerEntries.Where(e => e.WalletId == walletId).ToList();
 
             var credits = entries.Where(e => e.Direction == LedgerDirection.Credit).Sum(e => e.Amount);
-            var debits = entries.Where(e => e.Direction == LedgerDirection.Debit).Sum(e => e.Amount);
+            var debits = entries.Where(e => e.Direction == LedgerDirection.Debit && e.EntryType != LedgerEntryType.PaymentCapture).Sum(e => e.Amount);
             var available = credits - debits;
 
             var holds = entries.Where(e => e.EntryType == LedgerEntryType.PaymentHold).Sum(e => e.Amount);

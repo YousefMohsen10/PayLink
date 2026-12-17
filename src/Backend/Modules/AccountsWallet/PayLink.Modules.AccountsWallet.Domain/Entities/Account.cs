@@ -43,6 +43,33 @@ public sealed class Account
     public DateTime? UpdatedAtUtc { get; private set; }
     public AgentProfile? AgentProfile { get; private set; }
     public Wallet? Wallet { get; private set; }
+
+    public void Verify(DateTime utcNow)
+    {
+        if (Status == AccountStatus.Disabled)
+        {
+            throw new Exceptions.AccountsWalletDomainException("ACCOUNT_DISABLED", "Disabled accounts cannot be verified.");
+        }
+
+        VerificationTier = VerificationTier.Verified;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void Block(DateTime? blockedUntilUtc, string reason, DateTime utcNow)
+    {
+        Status = AccountStatus.Blocked;
+        BlockedUntilUtc = blockedUntilUtc;
+        BlockReason = reason;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void Unblock(DateTime utcNow)
+    {
+        Status = AccountStatus.Active;
+        BlockedUntilUtc = null;
+        BlockReason = null;
+        UpdatedAtUtc = utcNow;
+    }
 }
 
 public enum AccountRole { Customer, Agent, Support, Admin }

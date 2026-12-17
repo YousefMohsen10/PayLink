@@ -25,6 +25,29 @@ public sealed class WalletHold
     public DateTime? ResolvedAtUtc { get; private set; }
     public DateTime? CapturedAtUtc { get; private set; }
     public Wallet Wallet { get; private set; } = null!;
+
+    public void MarkCaptured(DateTime utcNow)
+    {
+        if (Status != WalletHoldStatus.Active)
+        {
+            throw new Exceptions.AccountsWalletDomainException("INVALID_HOLD_STATE", $"Cannot capture hold in state '{Status}'.");
+        }
+
+        Status = WalletHoldStatus.Captured;
+        CapturedAtUtc = utcNow;
+        ResolvedAtUtc = utcNow;
+    }
+
+    public void MarkReleased(DateTime utcNow)
+    {
+        if (Status != WalletHoldStatus.Active)
+        {
+            throw new Exceptions.AccountsWalletDomainException("INVALID_HOLD_STATE", $"Cannot release hold in state '{Status}'.");
+        }
+
+        Status = WalletHoldStatus.Released;
+        ResolvedAtUtc = utcNow;
+    }
 }
 
 public enum WalletHoldStatus { Active, Captured, Released }
