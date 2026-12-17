@@ -44,6 +44,30 @@ public sealed class NotificationDeliveryTests
         Assert.NotNull(notification.DeliveredAtUtc);
     }
 
+    [Fact]
+    public async Task Provider_exception_is_recorded_as_a_failed_attempt()
+    {
+        var provider = new ThrowingNotificationProvider();
+        var notification = CreateNotification();
+        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now));
+
+        await dispatcher.DeliverAsync(notification);
+
+        Assert.Equal(NotificationStatus.Undelivered, notification.Status);
+        Assert.Equal(4, notification.Attempts.Count);
+        Assert.Equal("gateway unavailable", notification.LastError);
+    }
+
+    [Fact]
+    public void Terminal_notification_cannot_record_an_additional_attempt()
+    {
+        var notification = CreateNotification();
+        notification.RecordAttempt(1, true, Now, "provider-1");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            notification.RecordAttempt(2, false, Now.AddSeconds(1), errorMessage: "late failure"));
+    }
+
     private static Notification CreateNotification() => new(
         Guid.NewGuid(), Guid.NewGuid(), "PaymentCompleted", NotificationChannel.Sms,
         "Payment complete", "Your payment completed.", Now);
@@ -66,5 +90,13 @@ public sealed class NotificationDeliveryTests
             Attempts.Add(attemptNumber);
             return Task.FromResult(resultForAttempt(attemptNumber));
         }
+    }
+
+    private sealed class ThrowingNotificationProvider : INotificationProvider
+    {
+        public Task<NotificationProviderResult> SendAsync(
+            Notification notification,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("gateway unavailable");
     }
 }

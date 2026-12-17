@@ -4,6 +4,8 @@ namespace PayLink.Modules.Notifications.Domain.Entities;
 
 public sealed class Notification
 {
+    private readonly List<NotificationAttempt> _attempts = [];
+
     public Notification(
         Guid accountId,
         Guid? paymentId,
@@ -35,7 +37,7 @@ public sealed class Notification
     public string? LastError { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; }
     public DateTimeOffset? DeliveredAtUtc { get; private set; }
-    public List<NotificationAttempt> Attempts { get; } = [];
+    public IReadOnlyList<NotificationAttempt> Attempts => _attempts;
 
     public void RecordAttempt(
         int attemptNumber,
@@ -45,6 +47,11 @@ public sealed class Notification
         string? errorMessage = null,
         int maxRetries = 3)
     {
+        if (maxRetries < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxRetries));
+        }
+
         if (Status is NotificationStatus.Delivered or NotificationStatus.Undelivered)
         {
             throw new InvalidOperationException("A terminal notification cannot be attempted again.");
@@ -61,7 +68,7 @@ public sealed class Notification
             Status = NotificationStatus.Delivered;
             DeliveredAtUtc = attemptedAtUtc;
             LastError = null;
-            Attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, providerReference));
+            _attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, providerReference));
             return;
         }
 
@@ -76,6 +83,6 @@ public sealed class Notification
             Status = RetryCount >= maxRetries ? NotificationStatus.Undelivered : NotificationStatus.Retrying;
         }
 
-        Attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, errorMessage: LastError));
+        _attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, errorMessage: LastError));
     }
 }
