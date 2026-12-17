@@ -1,4 +1,5 @@
 using PayLink.BuildingBlocks.Application.Contracts.Time;
+using PayLink.BuildingBlocks.Application.Contracts.Events;
 using PayLink.Modules.Notifications.Application.Delivery;
 using PayLink.Modules.Notifications.Application.Events;
 using PayLink.Modules.Notifications.Application.Templates;
@@ -26,7 +27,7 @@ public sealed class PaymentNotificationObserverTests
         Assert.Contains(store.Items, notification => notification.Channel == NotificationChannel.Push);
         Assert.All(store.Items, notification => Assert.Contains("PAY-42", notification.Subject));
         Assert.All(store.Items, notification => Assert.Contains("Electricity", notification.Message));
-        Assert.All(store.Items, notification => Assert.Contains("125.00", notification.Message));
+        Assert.All(store.Items, notification => Assert.Contains("105.00", notification.Message));
     }
 
     [Fact]

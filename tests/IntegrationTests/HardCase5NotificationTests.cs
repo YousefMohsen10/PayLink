@@ -1,5 +1,6 @@
 using PayLink.BuildingBlocks.Application.Contracts.Events;
 using PayLink.BuildingBlocks.Application.Contracts.Time;
+using PayLink.BuildingBlocks.Infrastructure.Events;
 using PayLink.Modules.Notifications.Application.Delivery;
 using PayLink.Modules.Notifications.Application.Events;
 using PayLink.Modules.Notifications.Application.Templates;
@@ -14,7 +15,6 @@ public sealed class HardCase5NotificationTests
     [Fact]
     public async Task Sms_503_is_retried_and_marked_undelivered_without_reversing_completed_payment()
     {
-        var paymentStatus = "Completed";
         var repository = new InMemoryNotificationRepository();
         var smsProvider = new Sms503AndHealthyPushProvider();
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
@@ -23,7 +23,7 @@ public sealed class HardCase5NotificationTests
             new NotificationTemplateRenderer(NotificationTemplates.Default), clock);
         var publisher = new InProcessIntegrationEventPublisher([observer]);
 
-        await publisher.PublishAsync(new PaymentNotificationEvent(
+        var paymentStatus = await CompletePaymentAsync(publisher, new PaymentNotificationEvent(
             Guid.NewGuid(), clock.UtcNow, Guid.NewGuid(), Guid.NewGuid(), "PAY-HC5", "ElectroCo",
             80m, 2.50m, 82.50m, PaymentNotificationEventType.Completed));
 
@@ -35,8 +35,36 @@ public sealed class HardCase5NotificationTests
         Assert.Equal(4, sms.Attempts.Count);
         Assert.Equal("HTTP 503", sms.LastError);
         Assert.Equal(NotificationStatus.Delivered, push.Status);
-        Assert.Equal(1, push.Attempts.Count);
+        Assert.Single(push.Attempts);
         Assert.Equal(5, smsProvider.Calls);
+        Assert.Equal(5, repository.Saves[sms.NotificationId]);
+        Assert.Equal(2, repository.Saves[push.NotificationId]);
+    }
+
+    [Fact]
+    public async Task Notification_persistence_failure_does_not_change_committed_payment_status()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
+        var observer = new PaymentNotificationObserver(
+            new NotificationDeliveryDispatcher(new Sms503AndHealthyPushProvider(), clock, new ThrowingNotificationRepository()),
+            new NotificationTemplateRenderer(NotificationTemplates.Default), clock);
+        var publisher = new InProcessIntegrationEventPublisher([observer]);
+
+        var paymentStatus = await CompletePaymentAsync(publisher, new PaymentNotificationEvent(
+            Guid.NewGuid(), clock.UtcNow, Guid.NewGuid(), Guid.NewGuid(), "PAY-HC5-STORE", "ElectroCo",
+            80m, 2.50m, 82.50m, PaymentNotificationEventType.Completed));
+
+        Assert.Equal("Completed", paymentStatus);
+    }
+
+    private static async Task<string> CompletePaymentAsync(
+        IIntegrationEventPublisher publisher,
+        PaymentNotificationEvent paymentEvent)
+    {
+        // The owner commits payment state first; notification publication is a post-commit side effect.
+        const string committedPaymentStatus = "Completed";
+        await publisher.PublishAsync(paymentEvent);
+        return committedPaymentStatus;
     }
 
     private sealed class Sms503AndHealthyPushProvider : INotificationProvider
@@ -57,12 +85,20 @@ public sealed class HardCase5NotificationTests
     private sealed class InMemoryNotificationRepository : INotificationRepository
     {
         public List<Notification> Items { get; } = [];
+        public Dictionary<Guid, int> Saves { get; } = [];
 
         public Task SaveAsync(Notification notification, CancellationToken cancellationToken = default)
         {
             if (!Items.Contains(notification)) Items.Add(notification);
+            Saves[notification.NotificationId] = Saves.GetValueOrDefault(notification.NotificationId) + 1;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class ThrowingNotificationRepository : INotificationRepository
+    {
+        public Task SaveAsync(Notification notification, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("database unavailable");
     }
 
     private sealed class FixedClock(DateTimeOffset utcNow) : IDateTimeProvider

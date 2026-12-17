@@ -6,6 +6,8 @@ public sealed class Notification
 {
     private readonly List<NotificationAttempt> _attempts = [];
 
+    private Notification() { }
+
     public Notification(
         Guid accountId,
         Guid? paymentId,
@@ -25,17 +27,17 @@ public sealed class Notification
         CreatedAtUtc = createdAtUtc;
     }
 
-    public Guid NotificationId { get; }
-    public Guid AccountId { get; }
-    public Guid? PaymentId { get; }
-    public string NotificationType { get; }
-    public NotificationChannel Channel { get; }
-    public string Subject { get; }
-    public string Message { get; }
+    public Guid NotificationId { get; private set; }
+    public Guid AccountId { get; private set; }
+    public Guid? PaymentId { get; private set; }
+    public string NotificationType { get; private set; } = string.Empty;
+    public NotificationChannel Channel { get; private set; }
+    public string Subject { get; private set; } = string.Empty;
+    public string Message { get; private set; } = string.Empty;
     public NotificationStatus Status { get; private set; } = NotificationStatus.Pending;
     public int RetryCount { get; private set; }
     public string? LastError { get; private set; }
-    public DateTimeOffset CreatedAtUtc { get; }
+    public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset? DeliveredAtUtc { get; private set; }
     public IReadOnlyList<NotificationAttempt> Attempts => _attempts;
 
@@ -68,7 +70,7 @@ public sealed class Notification
             Status = NotificationStatus.Delivered;
             DeliveredAtUtc = attemptedAtUtc;
             LastError = null;
-            _attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, providerReference));
+            _attempts.Add(new NotificationAttempt(NotificationId, attemptNumber, Status, attemptedAtUtc, providerReference));
             return;
         }
 
@@ -83,6 +85,6 @@ public sealed class Notification
             Status = RetryCount >= maxRetries ? NotificationStatus.Undelivered : NotificationStatus.Retrying;
         }
 
-        _attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, errorMessage: LastError));
+        _attempts.Add(new NotificationAttempt(NotificationId, attemptNumber, Status, attemptedAtUtc, errorMessage: LastError));
     }
 }

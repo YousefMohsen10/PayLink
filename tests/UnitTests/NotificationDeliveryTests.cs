@@ -15,7 +15,8 @@ public sealed class NotificationDeliveryTests
     {
         var provider = new FakeNotificationProvider(_ => NotificationProviderResult.Failure("HTTP 503"));
         var notification = CreateNotification();
-        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now));
+        var repository = new InMemoryNotificationRepository();
+        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now), repository);
 
         await dispatcher.DeliverAsync(notification);
 
@@ -24,6 +25,7 @@ public sealed class NotificationDeliveryTests
         Assert.Equal(4, provider.Attempts.Count);
         Assert.Equal(4, notification.Attempts.Count);
         Assert.All(notification.Attempts, attempt => Assert.Equal("HTTP 503", attempt.ErrorMessage));
+        Assert.Equal(5, repository.SaveCount);
     }
 
     [Fact]
@@ -33,7 +35,8 @@ public sealed class NotificationDeliveryTests
             ? NotificationProviderResult.Failure("HTTP 503")
             : NotificationProviderResult.Success("sms-42"));
         var notification = CreateNotification();
-        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now));
+        var repository = new InMemoryNotificationRepository();
+        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now), repository);
 
         await dispatcher.DeliverAsync(notification);
 
@@ -42,6 +45,7 @@ public sealed class NotificationDeliveryTests
         Assert.Equal(2, provider.Attempts.Count);
         Assert.Equal("sms-42", notification.Attempts[^1].ProviderReference);
         Assert.NotNull(notification.DeliveredAtUtc);
+        Assert.Equal(3, repository.SaveCount);
     }
 
     [Fact]
@@ -49,7 +53,7 @@ public sealed class NotificationDeliveryTests
     {
         var provider = new ThrowingNotificationProvider();
         var notification = CreateNotification();
-        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now));
+        var dispatcher = new NotificationDeliveryDispatcher(provider, new FixedDateTimeProvider(Now), new InMemoryNotificationRepository());
 
         await dispatcher.DeliverAsync(notification);
 
@@ -98,5 +102,16 @@ public sealed class NotificationDeliveryTests
             Notification notification,
             CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("gateway unavailable");
+    }
+
+    private sealed class InMemoryNotificationRepository : INotificationRepository
+    {
+        public int SaveCount { get; private set; }
+
+        public Task SaveAsync(Notification notification, CancellationToken cancellationToken = default)
+        {
+            SaveCount++;
+            return Task.CompletedTask;
+        }
     }
 }

@@ -7,7 +7,8 @@ namespace PayLink.Modules.Notifications.Application.Delivery;
 /// <summary>Attempts delivery once and then retries at most three times.</summary>
 public sealed class NotificationDeliveryDispatcher(
     INotificationProvider provider,
-    IDateTimeProvider dateTimeProvider)
+    IDateTimeProvider dateTimeProvider,
+    INotificationRepository repository)
 {
     public const int MaxRetries = 3;
 
@@ -15,6 +16,8 @@ public sealed class NotificationDeliveryDispatcher(
         Notification notification,
         CancellationToken cancellationToken = default)
     {
+        await repository.SaveAsync(notification, cancellationToken);
+
         for (var attemptNumber = 1; attemptNumber <= MaxRetries + 1; attemptNumber++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -36,6 +39,7 @@ public sealed class NotificationDeliveryDispatcher(
                 result.ProviderReference,
                 result.ErrorMessage,
                 MaxRetries);
+            await repository.SaveAsync(notification, cancellationToken);
 
             if (notification.Status is NotificationStatus.Delivered or NotificationStatus.Undelivered)
             {

@@ -10,6 +10,7 @@
     <ProjectReference Include="../../src/Backend/Modules/PaymentProcessing/PayLink.Modules.PaymentProcessing.Domain/PayLink.Modules.PaymentProcessing.Domain.csproj" />
     <ProjectReference Include="../../src/Backend/Modules/Notifications/PayLink.Modules.Notifications.Application/PayLink.Modules.Notifications.Application.csproj" />
     <ProjectReference Include="../../src/Backend/Modules/Notifications/PayLink.Modules.Notifications.Domain/PayLink.Modules.Notifications.Domain.csproj" />
+    <ProjectReference Include="../../src/Backend/Modules/Notifications/PayLink.Modules.Notifications.Infrastructure/PayLink.Modules.Notifications.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
