@@ -1,3 +1,5 @@
+using PayLink.Modules.FeesCommissions.Domain.Exceptions;
+
 namespace PayLink.Modules.FeesCommissions.Domain.Entities;
 
 public sealed class Promotion
@@ -26,12 +28,56 @@ public sealed class Promotion
         bool isActive = true,
         Guid? billerId = null)
     {
-        throw new NotImplementedException();
+        if (string.IsNullOrWhiteSpace(billerCode))
+        {
+            throw new FeesDomainException("INVALID_BILLER_CODE", "Biller code is required for a promotion.");
+        }
+
+        if (string.IsNullOrWhiteSpace(promotionCode))
+        {
+            throw new FeesDomainException("INVALID_PROMOTION_CODE", "Promotion code is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new FeesDomainException("INVALID_PROMOTION_NAME", "Promotion name is required.");
+        }
+
+        if (feeOverrideAmount < 0m)
+        {
+            throw new FeesDomainException("INVALID_FEE_AMOUNT", "Promotion fee override amount cannot be negative.");
+        }
+
+        if (endsAtUtc <= startsAtUtc)
+        {
+            throw new FeesDomainException("INVALID_PROMOTION_WINDOW", "Promotion end timestamp must be strictly after start timestamp.");
+        }
+
+        PromotionId = Guid.NewGuid();
+        BillerCode = billerCode.Trim().ToUpperInvariant();
+        BillerId = billerId;
+        PromotionCode = promotionCode.Trim().ToUpperInvariant();
+        Name = name.Trim();
+        FeeOverrideAmount = decimal.Round(feeOverrideAmount, 2, MidpointRounding.AwayFromZero);
+        StartsAtUtc = startsAtUtc;
+        EndsAtUtc = endsAtUtc;
+        IsActive = isActive;
     }
 
-    public bool IsActiveAt(DateTimeOffset utcNow) => throw new NotImplementedException();
+    public bool IsActiveAt(DateTimeOffset utcNow) =>
+        IsActive && utcNow >= StartsAtUtc && utcNow <= EndsAtUtc;
 
-    public bool OverlapsWith(Promotion other) => throw new NotImplementedException();
+    public bool OverlapsWith(Promotion other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return IsActive && other.IsActive && StartsAtUtc <= other.EndsAtUtc && other.StartsAtUtc <= EndsAtUtc;
+    }
 
-    public decimal ApplyOverride(decimal standardFee) => throw new NotImplementedException();
+    public decimal ApplyOverride(decimal standardFee) =>
+        FeeOverrideAmount <= standardFee ? FeeOverrideAmount : standardFee;
+
+    public void Deactivate()
+    {
+        IsActive = false;
+    }
 }
