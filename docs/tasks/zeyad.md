@@ -15,12 +15,11 @@
 
 - [x] **ZE-01 — Shared BuildingBlocks contracts**
   - Define cross-module interfaces and the base dependency-boundary test.
-  - **Evidence carried forward:** Existing repository snapshot records the shared contracts and base test as present. Re-check against the branch before extending or changing the contracts.
+  - **Evidence:** Shared contracts (`IWalletOperations` including backward-compatible commission/capture overloads, `IBillerCatalog`, `IBillerGateway`, `IFeeCalculator`, `IFraudAssessment`, `IAuditLogger`, `IIntegrationEventPublisher`, `PaymentCompletedIntegrationEvent`, `PaymentFailedRefundedIntegrationEvent`, `IDateTimeProvider` with `CairoBusinessDay` bounds) and `BuildingBlocksDependencyTests` pass (`2/2`).
 
-- [ ] **ZE-02 — SQL Server schema and migrations**  
-  **Status: IN PROGRESS**
-  - Complete `PayLinkDbContext`, versioned migrations, and seed data for at least 10 normalized tables.
-  - **Done when:** Schema matches the ERD; monetary values use `DECIMAL(18,2)`, timestamps use UTC `DATETIME2`, wallet concurrency uses `ROWVERSION`, and account/idempotency uniqueness is enforced. Existing initial migrations are partial progress.
+- [x] **ZE-02 — SQL Server schema and migrations**
+  - Complete module EF Core DbContexts (`AccountsWalletDbContext`, `BillerCatalogDbContext`, `BillerIntegrationDbContext`), versioned migrations, and idempotent seeders for 11 normalized tables (`Accounts`, `AgentProfiles`, `Wallets`, `WalletHolds`, `LedgerEntries`, `Billers`, `BillerServices`, `BillerRequiredFields`, `BillerTransactions`, `BillerCallbackLogs`, `BillerRetrySchedules`).
+  - **Evidence:** `AlignAccountsWalletWithErd`, `AlignBillerCatalogWithErd`, and `InitialBillerIntegration` migrations generated; `DECIMAL(18,2)`, UTC `datetime2`, `ROWVERSION` on `Wallets`, unique indexes (`Email`, `PhoneNumber`, `AgentCode`, `AccountId`, `LedgerEntries.Reference`, `BillerCode`, `BillerTransactions.PaymentReference`, filtered `[IsDuplicate] = 0` callbacks), and `AccountsWalletSeeder`/`BillerCatalogSeeder` verified by `PayLink.UnitTests` (`11/11` passing). Note: `IdempotencyRecords` (`UNIQUE(AccountId, IdempotencyKey)`) is owned by `PaymentProcessing`, and `PayLink.Api` startup migration/seed execution is wired under `YO-05`.
 
 - [x] **ZE-03 — AccountsWallet persistence foundation**
   - **Evidence carried forward:** Existing snapshot records persistence entities, configurations, initial migration, and module registration.

@@ -24,6 +24,13 @@ public sealed class BillerCatalogPersistenceModelTests
         using var context = CreateContext();
         var biller = context.Model.FindEntityType(typeof(Biller))!;
         var service = context.Model.FindEntityType(typeof(BillerService))!;
+        var requiredField = context.Model.FindEntityType(typeof(BillerRequiredField))!;
+
+        Assert.NotNull(biller.FindProperty(nameof(Biller.IntegrationType)));
+        Assert.NotNull(biller.FindProperty(nameof(Biller.AdapterKey)));
+        Assert.NotNull(service.FindProperty(nameof(BillerService.SupportsInquiry)));
+        Assert.NotNull(requiredField.FindProperty(nameof(BillerRequiredField.DataType)));
+        Assert.NotNull(requiredField.FindProperty(nameof(BillerRequiredField.ValidationRegex)));
 
         Assert.Contains(biller.GetIndexes(), index => index.IsUnique && index.Properties.Single().Name == nameof(Biller.BillerCode));
         Assert.Contains(service.GetIndexes(), index => index.IsUnique && index.Properties.Select(property => property.Name).SequenceEqual([nameof(BillerService.BillerId), nameof(BillerService.ServiceCode)]));

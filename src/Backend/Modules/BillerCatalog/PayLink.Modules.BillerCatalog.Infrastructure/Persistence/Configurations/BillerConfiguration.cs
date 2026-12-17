@@ -16,6 +16,8 @@ public sealed class BillerConfiguration : IEntityTypeConfiguration<Biller>
         builder.Property(biller => biller.Name).HasMaxLength(200).IsRequired();
         builder.Property(biller => biller.Category).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(biller => biller.Protocol).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(biller => biller.IntegrationType).HasMaxLength(30).IsRequired();
+        builder.Property(biller => biller.AdapterKey).HasMaxLength(100).IsRequired();
         builder.Property(biller => biller.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(biller => biller.CreatedAtUtc).HasColumnType("datetime2").IsRequired();
         builder.Property(biller => biller.UpdatedAtUtc).HasColumnType("datetime2");

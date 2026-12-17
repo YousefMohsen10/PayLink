@@ -28,10 +28,18 @@ public sealed class AccountsWalletPersistenceModelTests
         using var context = CreateContext();
 
         var account = context.Model.FindEntityType(typeof(Account))!;
+        var agentProfile = context.Model.FindEntityType(typeof(AgentProfile))!;
         var wallet = context.Model.FindEntityType(typeof(Wallet))!;
+        var ledgerEntry = context.Model.FindEntityType(typeof(LedgerEntry))!;
 
+        Assert.NotNull(account.FindProperty(nameof(Account.FullName)));
+        Assert.NotNull(account.FindProperty(nameof(Account.BlockedUntilUtc)));
+        Assert.NotNull(wallet.FindProperty(nameof(Wallet.CurrencyCode)));
         Assert.Contains(account.GetIndexes(), index => index.IsUnique && index.Properties.Single().Name == nameof(Account.Email));
+        Assert.Contains(account.GetIndexes(), index => index.IsUnique && index.Properties.Single().Name == nameof(Account.PhoneNumber));
+        Assert.Contains(agentProfile.GetIndexes(), index => index.IsUnique && index.Properties.Single().Name == nameof(AgentProfile.AgentCode));
         Assert.Contains(wallet.GetIndexes(), index => index.IsUnique && index.Properties.Single().Name == nameof(Wallet.AccountId));
+        Assert.Contains(ledgerEntry.GetIndexes(), index => index.IsUnique && index.Properties.Single().Name == nameof(LedgerEntry.Reference));
     }
 
     private static AccountsWalletDbContext CreateContext()

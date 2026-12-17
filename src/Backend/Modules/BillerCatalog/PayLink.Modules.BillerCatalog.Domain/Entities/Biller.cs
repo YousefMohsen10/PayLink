@@ -7,12 +7,27 @@ public sealed class Biller
     private Biller() { }
 
     public Biller(Guid billerId, string billerCode, string name, BillerCategory category, BillerProtocol protocol, DateTime createdAtUtc)
+        : this(billerId, billerCode, name, category, protocol, protocol.ToString(), billerCode.ToLowerInvariant(), createdAtUtc)
+    {
+    }
+
+    public Biller(
+        Guid billerId,
+        string billerCode,
+        string name,
+        BillerCategory category,
+        BillerProtocol protocol,
+        string integrationType,
+        string adapterKey,
+        DateTime createdAtUtc)
     {
         BillerId = billerId;
         BillerCode = billerCode;
         Name = name;
         Category = category;
         Protocol = protocol;
+        IntegrationType = integrationType;
+        AdapterKey = adapterKey;
         Status = BillerStatus.Active;
         CreatedAtUtc = createdAtUtc;
     }
@@ -22,6 +37,8 @@ public sealed class Biller
     public string Name { get; private set; } = null!;
     public BillerCategory Category { get; private set; }
     public BillerProtocol Protocol { get; private set; }
+    public string IntegrationType { get; private set; } = string.Empty;
+    public string AdapterKey { get; private set; } = string.Empty;
     public BillerStatus Status { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? UpdatedAtUtc { get; private set; }

@@ -29,7 +29,7 @@
 | MO-09 | Mohab | Add at least 2 Phase 2 prompt-log entries, including at least 2 Rejected/Fixed critiques across owned patterns. | TODO |
 | MO-10 | Mohab | Compile and visually verify the Final Report PDF, maximum 15 pages, incorporating the team's evidence. | TODO |
 | ZE-01 | Zeyad | Define shared BuildingBlocks contracts and base dependency-boundary test for parallel module work. | DONE |
-| ZE-02 | Zeyad | Complete SQL Server DbContext, versioned migrations, and seed data for at least 10 normalized tables. | IN PROGRESS |
+| ZE-02 | Zeyad | Complete module DbContexts (`AccountsWallet`, `BillerCatalog`, `BillerIntegration`), versioned migrations, and seeders for 11 normalized tables; `UnitTests` (`11/11`) and `ArchitectureTests` (`2/2`) pass. | DONE |
 | ZE-03 | Zeyad | Deliver AccountsWallet persistence entities/configuration and initial migrations. | DONE |
 | ZE-04 | Zeyad | Deliver wallet/auth application behavior, append-only ledger operations, safe concurrent holds, endpoints, and TDD Feature #1 / HC-4 tests. | TODO |
 | ZE-05 | Zeyad | Deliver BillerCatalog persistence entities/configuration and initial migrations. | DONE |
@@ -70,6 +70,7 @@
 
 | Date | Member | Task ID(s) | Update / evidence |
 |---|---|---|---|
+| 2026-12-17 | Zeyad | ZE-01, ZE-02 | Completed `BuildingBlocks` integration events (`PaymentCompletedIntegrationEvent`, `PaymentFailedRefundedIntegrationEvent`), `Africa/Cairo` business-day bounds on `IDateTimeProvider`, backward-compatible `IWalletOperations` commission/capture overloads, ERD alignment migrations (`AlignAccountsWalletWithErd`, `AlignBillerCatalogWithErd`), new `BillerIntegrationDbContext` + `InitialBillerIntegration` migration (11 normalized tables total across owned modules), and idempotent `AccountsWalletSeeder`/`BillerCatalogSeeder`. Verified `PayLink.ArchitectureTests` (`2/2`) and `PayLink.UnitTests` (`11/11`) passing. |
 | 2026-12-16 | Zeyad | ZE-01 | Carried forward from the existing repository snapshot: shared BuildingBlocks interfaces and the base dependency-boundary test are present. |
 | 2026-12-16 | Zeyad | ZE-02, ZE-03, ZE-05 | Carried forward from the existing repository snapshot: initial AccountsWallet and BillerCatalog persistence models/configuration/migrations exist; the full database scope remains in progress. |
 | 2026-12-16 | Team | — | Created the global task register and member checklists from the Phase 2 execution playbook. Future progress must be recorded here and in the matching member checklist. |
