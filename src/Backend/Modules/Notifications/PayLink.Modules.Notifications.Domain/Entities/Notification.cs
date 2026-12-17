@@ -1,0 +1,81 @@
+using PayLink.Modules.Notifications.Domain.Enums;
+
+namespace PayLink.Modules.Notifications.Domain.Entities;
+
+public sealed class Notification
+{
+    public Notification(
+        Guid accountId,
+        Guid? paymentId,
+        string notificationType,
+        NotificationChannel channel,
+        string subject,
+        string message,
+        DateTimeOffset createdAtUtc)
+    {
+        NotificationId = Guid.NewGuid();
+        AccountId = accountId;
+        PaymentId = paymentId;
+        NotificationType = notificationType;
+        Channel = channel;
+        Subject = subject;
+        Message = message;
+        CreatedAtUtc = createdAtUtc;
+    }
+
+    public Guid NotificationId { get; }
+    public Guid AccountId { get; }
+    public Guid? PaymentId { get; }
+    public string NotificationType { get; }
+    public NotificationChannel Channel { get; }
+    public string Subject { get; }
+    public string Message { get; }
+    public NotificationStatus Status { get; private set; } = NotificationStatus.Pending;
+    public int RetryCount { get; private set; }
+    public string? LastError { get; private set; }
+    public DateTimeOffset CreatedAtUtc { get; }
+    public DateTimeOffset? DeliveredAtUtc { get; private set; }
+    public List<NotificationAttempt> Attempts { get; } = [];
+
+    public void RecordAttempt(
+        int attemptNumber,
+        bool succeeded,
+        DateTimeOffset attemptedAtUtc,
+        string? providerReference = null,
+        string? errorMessage = null,
+        int maxRetries = 3)
+    {
+        if (Status is NotificationStatus.Delivered or NotificationStatus.Undelivered)
+        {
+            throw new InvalidOperationException("A terminal notification cannot be attempted again.");
+        }
+
+        if (attemptNumber != Attempts.Count + 1)
+        {
+            throw new InvalidOperationException("Notification attempts must be recorded in order.");
+        }
+
+        if (succeeded)
+        {
+            RetryCount = attemptNumber - 1;
+            Status = NotificationStatus.Delivered;
+            DeliveredAtUtc = attemptedAtUtc;
+            LastError = null;
+            Attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, providerReference));
+            return;
+        }
+
+        LastError = errorMessage ?? "Notification provider failed without an error message.";
+        if (attemptNumber == 1)
+        {
+            Status = NotificationStatus.Retrying;
+        }
+        else
+        {
+            RetryCount++;
+            Status = RetryCount >= maxRetries ? NotificationStatus.Undelivered : NotificationStatus.Retrying;
+        }
+
+        Attempts.Add(new NotificationAttempt(attemptNumber, Status, attemptedAtUtc, errorMessage: LastError));
+    }
+}
