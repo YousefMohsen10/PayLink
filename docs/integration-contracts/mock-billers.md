@@ -152,6 +152,8 @@ Disable fault injection:
 
 The delay mode applies the configured delay (12 seconds for HC-2) to the selected operation. The optional `operation` field accepts `all`, `inquiry`, `payment`, or `status` and defaults to `all`. The HTTP 500 mode returns a server error for the selected operation. Admin response: `200 OK` with the active fault configuration, including its operation scope.
 
+**HC-2 verification:** the integration test configures a 12-second payment delay and first sends a payment request with a 2-second client timeout. The test requires the client request to time out; it then sends a separate request with a 16-second timeout and requires a successful response after the injected delay. This verifies both the delayed provider behavior and the caller-side timeout boundary.
+
 ### 2.6 ElectroCo v2 — follow-up contract
 
 `POST /v2/pay`
@@ -376,15 +378,18 @@ Add the four mock services to the existing Compose network with these container 
 
 The backend must use Compose service DNS names rather than `localhost` when calling the mock services. Publish host ports only when needed for local development or manual inspection. Configure URLs, secrets, latency modes, and fault defaults through environment variables. Do not hard-code secrets.
 
-## 8. Review items before adapter implementation
+## 8. Owner decisions required before adapter contract sign-off
 
-The following items require agreement between the mock-service owner and the BillerIntegration owner:
+The mock services and their integration tests are implemented on `feature/mock-billers`. The following interface decisions remain open and require agreement between the mock-service owner and the BillerIntegration owner:
 
-1. ElectroCo v1 exact JSON field names and error-code catalogue.
-2. ElectroCo v2 response schema, HMAC header, canonical payload, and secret configuration.
-3. AquaCo WSDL, XML namespace, SOAPAction values, and exact SOAP Fault structure.
-4. TopUpNet callback URL ownership, signature format, retry policy, and duplicate-delivery behavior.
-5. Whether TopUpNet needs inquiry/status endpoints beyond the currently specified top-up submission and callback.
-6. SmsGateway admin fault route and whether message submission is synchronous acceptance or queued processing.
+| Area | Decision required | Why it is still open |
+|---|---|---|
+| ElectroCo v1 | Confirm the JSON field names, required/optional fields, and stable error-code catalogue. | The mock currently exposes the documented v1 shape; the adapter owner must confirm it as the agreed provider-facing contract. |
+| AquaCo | Provide/approve the WSDL or XSD, XML namespace, SOAPAction values, exact element names, and SOAP Fault structure. | The mock currently accepts SOAP 1.1 XML body operations, but the formal SOAP contract has not been agreed. |
+| TopUpNet callback | Confirm callback URL ownership, HMAC canonicalization, signature header/encoding, retry policy, and duplicate-delivery expectations. | The mock currently signs the exact UTF-8 JSON body using HMAC-SHA256 and lowercase hex in `X-TopUpNet-Signature`; this is explicitly provisional. |
+| TopUpNet capabilities | Confirm whether inquiry and payment-status endpoints are required in addition to top-up submission and callback. | The current requirements only define submission and callback, so full `IBillerGateway` coverage cannot yet be claimed. |
+| SmsGateway | Confirm whether `202 Accepted` is the expected submission behavior and approve the mock-only admin fault route. | The mock accepts messages and records them in memory; the final notification-adapter expectations need owner confirmation. |
 
-Until these are reviewed, this document is the proposed mock-service contract and not a claim that the adapters or endpoints have already been implemented.
+**Separate follow-up, not a blocker for the current v1 mock scope:** ElectroCo v2 response fields and its HMAC header/canonical payload must be agreed before v2 implementation. Root Docker Compose wiring is also a separate integration step and is not included in this branch's current mock-service change.
+
+Until the decisions above are confirmed, treat this document as the implemented mock behavior plus a proposed integration contract—not as final approval of provider adapter compatibility.
