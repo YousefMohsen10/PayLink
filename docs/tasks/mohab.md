@@ -13,30 +13,36 @@
 
 ## Tasks
 
-- [ ] **MO-01 — PaymentProcessing domain and orchestration**
+- [x] **MO-01 — PaymentProcessing domain and orchestration**
+  - Status: DONE
   - Implement the 8-state, 9-transition payment state machine and append-only state history.
   - Orchestrate inquiry/payment using the shared catalog, fee, fraud, wallet, and biller contracts.
   - **Done when:** Legal transitions succeed; illegal transitions throw the domain error; state history is tested; `Unknown` is never auto-refunded and `Completed` remains terminal.
 
-- [ ] **MO-02 — Idempotency and HC-1**
+- [x] **MO-02 — Idempotency and HC-1**
+  - Status: DONE
   - Scope the idempotency key to the account and store a SHA-256 hash of the request payload.
   - **Done when:** Identical replay returns the original result, a key reused with a different payload returns `409 Conflict`, and HC-1 tests cover both paths.
 
-- [ ] **MO-03 — FeesCommissions and TDD Feature #3**
+- [x] **MO-03 — FeesCommissions and TDD Feature #3**
+  - Status: DONE
   - Implement fixed, percentage-with-minimum, and tiered strategies plus promotion configuration.
   - Use `decimal` and `MidpointRounding.AwayFromZero`; calculate 40% agent commission only when payment completes and zero commission during a promotion.
   - **Done when:** Tests cover the 2.50 EGP fixed fee, 1.5% mobile fee with 1.00 EGP minimum, 200 EGP tier boundary, promotion validity, and commission; separate `[RED]`, `[GREEN]`, `[REFACTOR]` commits are visible.
 
-- [ ] **MO-04 — FraudChecks**
+- [x] **MO-04 — FraudChecks**
+  - Status: DONE
   - Implement blocked-account, single-payment, daily-limit, and velocity rules with configurable values.
   - Enforce the specified 5–10,000 EGP payment range, 5,000/30,000 EGP Basic/Verified daily limits using the Africa/Cairo day, and a 10-minute block after more than 5 attempts in 60 seconds.
   - **Done when:** Rule ordering, short-circuit reasons, boundaries, and manual block/unblock behavior are covered by tests.
 
-- [ ] **MO-05 — Payment and support endpoints**
+- [x] **MO-05 — Payment and support endpoints**
+  - Status: DONE
   - Deliver inquiry, pay, status, support timeline, refund-request, and support refund-decision behavior.
   - **Done when:** Routes match the shared API contract; authorization, full payment history, and the post-completion refund workflow have tests.
 
-- [ ] **MO-06 — Fee and fraud administration**
+- [x] **MO-06 — Fee and fraud administration**
+  - Status: DONE
   - Deliver runtime fee/promotion and fraud-limit configuration endpoints.
   - **Done when:** Changes take effect without redeployment, require the intended role, are audited, and have endpoint tests.
 
