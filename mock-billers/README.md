@@ -55,6 +55,8 @@ Sample account: `AQUA-200045`.
 
 Send SOAP 1.1 envelopes to `POST /`. Supported body operations are `InquireBill`, `PayBill`, and `GetPaymentStatus`. SOAP Fault details include stable error codes such as `AMOUNT_EXCEEDS_BILL`, `BILL_NOT_FOUND`, and `BILL_ALREADY_PAID`.
 
+- `POST /_admin/fault` with `{"refusePayments":true}` makes payment requests return a SOAP Fault with `BILLER_REFUSED`; set it to false to restore normal payment processing. `GET /_admin/fault` reports the current setting.
+
 Configure latency with `AQUACO_LATENCY_SECONDS` (default: 3). Set `AQUACO_FAST_MODE=true` to disable artificial latency for load testing.
 
 ## TopUpNet
