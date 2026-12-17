@@ -92,7 +92,7 @@ class MockBillerIntegrationTests(unittest.TestCase):
             env.update(envs[name])
             env["ASPNETCORE_URLS"] = base_url
             process = subprocess.Popen(
-                ["dotnet", "run", "--no-build", "--project", str(ROOT / project)],
+                ["dotnet", "run", "--no-build", "--configuration", "Release", "--project", str(ROOT / project)],
                 cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
             cls.processes.append(process)
@@ -143,7 +143,7 @@ class MockBillerIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         status, _ = request("GET", base + "/v1/bills/MTR-100045")
         self.assertEqual(status, 500)
-        status, _ = request("GET", base + "/v1/payments/IT-HC2-001")
+        status, _ = request("GET", base + "/v1/payments/UNKNOWN-REFERENCE")
         self.assertEqual(status, 404, "Inquiry-only outage affected payment status")
         request("POST", base + "/_admin/fault", {"mode": "none"})
 
