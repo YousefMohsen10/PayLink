@@ -135,7 +135,7 @@ app.MapPost("/_admin/v2/fault", (V2FaultRequest request) =>
 {
     if (request.Mode is not ("none" or "delay" or "outage"))
         return Results.BadRequest(new { errorCode = "INVALID_FAULT_MODE", errorMessage = "Supported modes are none, delay, and outage." });
-    if (request.Mode == "delay" && request.DelaySeconds is null or < 1 or > 60)
+    if (request.Mode == "delay" && (request.DelaySeconds is null or < 1 or > 60))
         return Results.BadRequest(new { errorCode = "INVALID_DELAY", errorMessage = "Delay must be between 1 and 60 seconds." });
     if (request.Operation is not ("all" or "inquiry" or "payment" or "status"))
         return Results.BadRequest(new { errorCode = "INVALID_OPERATION", errorMessage = "Operation must be all, inquiry, payment, or status." });
