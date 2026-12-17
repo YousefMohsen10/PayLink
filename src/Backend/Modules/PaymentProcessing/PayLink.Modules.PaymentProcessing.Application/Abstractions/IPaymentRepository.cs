@@ -6,6 +6,15 @@ public interface IPaymentRepository
 {
     Task<Payment?> GetByIdAsync(Guid paymentId, CancellationToken cancellationToken = default);
     Task<Payment?> GetByReferenceAsync(string paymentReference, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Payment>> GetForReconciliationAsync(
+        DateTimeOffset startUtc,
+        DateTimeOffset endUtcExclusive,
+        string? billerCode,
+        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Payment>> GetByReferencesAsync(
+        IReadOnlyCollection<string> paymentReferences,
+        string billerCode,
+        CancellationToken cancellationToken = default);
     Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken = default);
 
     Task<IdempotencyRecord?> GetIdempotencyRecordAsync(
