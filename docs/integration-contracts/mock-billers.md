@@ -150,7 +150,7 @@ Disable fault injection:
 }
 ```
 
-The delay mode applies a 12-second delay to the configured biller operation; the HTTP 500 mode returns a server error. The implementation should make the affected operation explicit in the response/configuration if fault scoping is supported. Admin response: `200 OK` with the active fault configuration.
+The delay mode applies the configured delay (12 seconds for HC-2) to the selected operation. The optional `operation` field accepts `all`, `inquiry`, `payment`, or `status` and defaults to `all`. The HTTP 500 mode returns a server error for the selected operation. Admin response: `200 OK` with the active fault configuration, including its operation scope.
 
 ### 2.6 ElectroCo v2 — follow-up contract
 
@@ -291,7 +291,7 @@ Failure payload:
 
 The callback receiver must be idempotent. The mock must support a fault mode that sends the same success callback more than once to verify duplicate delivery handling.
 
-Callback signature algorithm, header name, canonical payload, and shared-secret configuration are pending agreement with the BillerIntegration owner. Until agreed, the mock must not claim that unsigned callbacks are authenticated.
+The current mock signs the exact UTF-8 JSON request body with HMAC-SHA256 and sends the lowercase hexadecimal digest in `X-TopUpNet-Signature`, using `TOPUPNET_CALLBACK_SECRET`. This remains a provisional contract pending agreement with the BillerIntegration owner. Failed HTTP responses and transport errors are retried with bounded exponential backoff. `TOPUPNET_CALLBACK_MAX_ATTEMPTS` defaults to 3 (maximum 10), and `TOPUPNET_CALLBACK_RETRY_DELAY_MS` defaults to 250 ms. If all attempts fail, the mock leaves its payment status as `accepted` for later reconciliation. Duplicate-success mode sends the same callback twice, with an independent retry budget for each delivery.
 
 ## 5. SmsGateway REST API
 
