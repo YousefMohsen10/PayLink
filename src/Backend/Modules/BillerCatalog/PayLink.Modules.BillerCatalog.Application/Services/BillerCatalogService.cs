@@ -1,11 +1,42 @@
 using PayLink.BuildingBlocks.Application.Contracts.BillerCatalog;
 using PayLink.Modules.BillerCatalog.Application.Abstractions;
+using PayLink.Modules.BillerCatalog.Application.DTOs;
 using PayLink.Modules.BillerCatalog.Domain.Entities;
 
 namespace PayLink.Modules.BillerCatalog.Application.Services;
 
 public sealed class BillerCatalogService(IBillerCatalogRepository repository) : IBillerCatalog
 {
+    public async Task<IReadOnlyList<BillerListItem>> GetActiveBillersAsync(CancellationToken cancellationToken = default)
+    {
+        var billers = await repository.GetBillersAsync(activeOnly: true, cancellationToken);
+        return billers.Select(biller => new BillerListItem(
+            biller.BillerId,
+            biller.BillerCode,
+            biller.Name,
+            biller.Category,
+            biller.Services.Any(service => service.Status == BillerServiceStatus.Active))).ToList();
+    }
+
+    public async Task<IReadOnlyList<BillerServiceListItem>> GetActiveServicesAsync(string billerCode, CancellationToken cancellationToken = default)
+    {
+        var services = await repository.GetServicesAsync(billerCode, activeOnly: true, cancellationToken);
+        return services.Select(service => new BillerServiceListItem(
+            service.BillerServiceId,
+            service.ServiceCode,
+            service.Name,
+            service.Description,
+            service.MinimumAmount,
+            service.MaximumAmount,
+            service.SupportsInquiry)).ToList();
+    }
+
+    public async Task<BillerServiceDetails?> GetActiveServiceDetailsAsync(string billerCode, string serviceCode, CancellationToken cancellationToken = default)
+    {
+        var service = await repository.GetServiceAsync(billerCode, serviceCode, activeOnly: true, cancellationToken);
+        return service is null ? null : new BillerServiceDetails(ToDefinition(service), service.SupportsInquiry, service.Description);
+    }
+
     public async Task<BillerServiceDefinition?> GetActiveServiceAsync(string billerCode, string serviceCode, CancellationToken cancellationToken = default)
     {
         var service = await repository.GetServiceAsync(billerCode, serviceCode, activeOnly: true, cancellationToken);
