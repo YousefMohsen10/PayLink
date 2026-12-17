@@ -46,6 +46,8 @@ public sealed class BillerCatalogServiceTests
         public Task AddBillerAsync(Biller biller, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task AddServiceAsync(BillerService billerService, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task AddRequiredFieldsAsync(IEnumerable<BillerRequiredField> fields, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public void RemoveBiller(Biller biller) { }
+        public void RemoveService(BillerService billerService) { }
         public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }
