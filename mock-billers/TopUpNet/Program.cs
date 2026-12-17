@@ -9,6 +9,8 @@ var app = builder.Build();
 var payments = new ConcurrentDictionary<string, TopUpPayment>(StringComparer.Ordinal);
 var callbackSecret = Environment.GetEnvironmentVariable("TOPUPNET_CALLBACK_SECRET") ?? "local-topupnet-secret";
 var processingDelay = int.TryParse(Environment.GetEnvironmentVariable("TOPUPNET_PROCESSING_DELAY_SECONDS"), out var configuredDelay) ? Math.Clamp(configuredDelay, 1, 60) : 5;
+var callbackMaxAttempts = int.TryParse(Environment.GetEnvironmentVariable("TOPUPNET_CALLBACK_MAX_ATTEMPTS"), out var configuredAttempts) ? Math.Clamp(configuredAttempts, 1, 10) : 3;
+var callbackRetryDelayMs = int.TryParse(Environment.GetEnvironmentVariable("TOPUPNET_CALLBACK_RETRY_DELAY_MS"), out var configuredRetryDelay) ? Math.Clamp(configuredRetryDelay, 50, 10000) : 250;
 var duplicateCallbacks = false;
 var callbackOutcome = "success";
 var faultLock = new object();
@@ -29,7 +31,8 @@ app.MapPost("/topup", (TopUpRequest request, IHttpClientFactory clients) =>
         return Results.Conflict(new { code = "PAYMENT_REFERENCE_CONFLICT", message = "The payment reference was already used with a different request." });
 
     if (ReferenceEquals(payment, created))
-        _ = ProcessCallbackAsync(payment, clients, processingDelay, callbackSecret, () => { lock (faultLock) return (duplicateCallbacks, callbackOutcome); });
+        _ = ProcessCallbackAsync(payment, clients, processingDelay, callbackSecret, callbackMaxAttempts, callbackRetryDelayMs,
+            () => { lock (faultLock) return (duplicateCallbacks, callbackOutcome); });
     return Results.Accepted($"/topup/{Uri.EscapeDataString(request.PaymentReference)}", new { paymentReference = request.PaymentReference, status = "accepted" });
 });
 
@@ -52,28 +55,62 @@ app.MapGet("/_admin/fault", () =>
 
 app.Run();
 
-async Task ProcessCallbackAsync(TopUpPayment payment, IHttpClientFactory clients, int delaySeconds, string secret, Func<(bool Duplicate, string Outcome)> getFault)
+async Task ProcessCallbackAsync(
+    TopUpPayment payment,
+    IHttpClientFactory clients,
+    int delaySeconds,
+    string secret,
+    int maxAttempts,
+    int retryDelayMs,
+    Func<(bool Duplicate, string Outcome)> getFault)
 {
     await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
     var fault = getFault();
-    var payload = new TopUpCallback(payment.PaymentReference, $"TOP-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", fault.Outcome, fault.Outcome == "failed" ? "TOPUP_REJECTED" : null, DateTimeOffset.UtcNow);
+    var payload = new TopUpCallback(payment.PaymentReference, $"TOP-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", fault.Outcome,
+        fault.Outcome == "failed" ? "TOPUP_REJECTED" : null, DateTimeOffset.UtcNow);
     var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     var signature = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
-    var count = fault.Duplicate && payload.Status == "success" ? 2 : 1;
-    for (var i = 0; i < count; i++)
+    var deliveryCount = fault.Duplicate && payload.Status == "success" ? 2 : 1;
+
+    for (var delivery = 0; delivery < deliveryCount; delivery++)
     {
-        try
+        var delivered = false;
+        for (var attempt = 1; attempt <= maxAttempts && !delivered; attempt++)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, payment.CallbackUrl);
-            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-            request.Headers.Add("X-TopUpNet-Signature", signature);
-            using var response = await clients.CreateClient().SendAsync(request);
-            if (response.IsSuccessStatusCode)
-                payments[payment.PaymentReference] = payment with { Status = payload.Status, ProviderReference = payload.ProviderReference, ProcessedAt = payload.ProcessedAt };
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, payment.CallbackUrl);
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                request.Headers.Add("X-TopUpNet-Signature", signature);
+                using var response = await clients.CreateClient().SendAsync(request);
+                delivered = response.IsSuccessStatusCode;
+                if (!delivered)
+                    app.Logger.LogWarning("TopUpNet callback delivery {Delivery} for {PaymentReference} failed with HTTP {StatusCode} on attempt {Attempt}/{MaxAttempts}.",
+                        delivery + 1, payment.PaymentReference, (int)response.StatusCode, attempt, maxAttempts);
+            }
+            catch (Exception exception)
+            {
+                app.Logger.LogWarning(exception, "TopUpNet callback delivery {Delivery} for {PaymentReference} failed on attempt {Attempt}/{MaxAttempts}.",
+                    delivery + 1, payment.PaymentReference, attempt, maxAttempts);
+            }
+
+            if (!delivered && attempt < maxAttempts)
+                await Task.Delay(TimeSpan.FromMilliseconds(retryDelayMs * Math.Pow(2, attempt - 1)));
         }
-        catch
+
+        if (delivered)
         {
-            // Callback delivery failures remain accepted for later status reconciliation.
+            payments[payment.PaymentReference] = payment with
+            {
+                Status = payload.Status,
+                ProviderReference = payload.ProviderReference,
+                ProcessedAt = payload.ProcessedAt
+            };
+        }
+        else
+        {
+            app.Logger.LogError("TopUpNet callback delivery {Delivery} for {PaymentReference} exhausted {MaxAttempts} attempts. Payment remains accepted for reconciliation.",
+                delivery + 1, payment.PaymentReference, maxAttempts);
         }
     }
 }
