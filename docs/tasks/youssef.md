@@ -17,8 +17,8 @@
   - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
   - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
 
-- [ ] **YO-02 — Mock billers and SMS**
-  - Status: IN PROGRESS — HC-3 refusal toggle and integration test added; final CI verification pending.
+- [x] **YO-02 — Mock billers and SMS**
+  - Status: DONE — HC-2 timeout, HC-3 AquaCo refusal, HC-5 SMS 503, HC-6 duplicate callback, fast mode, and SMS inspection are covered by integration tests; CI run 50051151856 passed all four jobs.
   - Build Dockerized ElectroCo v1, AquaCo SOAP/XML, TopUpNet asynchronous callback, and Mock SMS/Push services.
   - **Done when:** Fault toggles support HC-2 (12-second timeout), HC-3 (AquaCo refusal), HC-5 (SMS 503), HC-6 (duplicate callback), load-test fast mode, and SMS message inspection.
 
