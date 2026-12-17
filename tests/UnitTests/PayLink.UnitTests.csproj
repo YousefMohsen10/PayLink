@@ -4,6 +4,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Backend/PayLink.Api/PayLink.Api.csproj" />
     <ProjectReference Include="../../src/Backend/BuildingBlocks/Infrastructure/PayLink.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Backend/Modules/AccountsWallet/PayLink.Modules.AccountsWallet.Application/PayLink.Modules.AccountsWallet.Application.csproj" />
     <ProjectReference Include="../../src/Backend/Modules/AccountsWallet/PayLink.Modules.AccountsWallet.Infrastructure/PayLink.Modules.AccountsWallet.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Backend/Modules/BillerCatalog/PayLink.Modules.BillerCatalog.Infrastructure/PayLink.Modules.BillerCatalog.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Backend/Modules/BillerIntegration/PayLink.Modules.BillerIntegration.Infrastructure/PayLink.Modules.BillerIntegration.Infrastructure.csproj" />
