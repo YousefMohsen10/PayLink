@@ -20,6 +20,8 @@ public sealed class HttpNotificationProviderTests
         Assert.False(result.Succeeded);
         Assert.Equal("HTTP 503", result.ErrorMessage);
         Assert.Equal("http://sms-gateway/api/notifications", handler.RequestUri);
+        Assert.Contains("\"channel\":\"Sms\"", handler.RequestContent);
+        Assert.Contains("\"message\":\"Payment complete\"", handler.RequestContent);
     }
 
     [Fact]
@@ -47,11 +49,13 @@ public sealed class HttpNotificationProviderTests
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
     {
         public string? RequestUri { get; private set; }
+        public string? RequestContent { get; private set; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             RequestUri = request.RequestUri?.ToString();
-            return Task.FromResult(responseFactory(request));
+            RequestContent = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return responseFactory(request);
         }
     }
 }
