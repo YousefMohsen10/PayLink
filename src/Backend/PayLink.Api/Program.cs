@@ -48,6 +48,7 @@ app.UseAuthorization();
 app.MapGet("/", () => Results.Ok(new { service = "PayLink API", status = "Running" }));
 app.MapGet("/api/health", () => Results.Ok(HealthResponse.Create()));
 app.MapReconciliationEndpoints();
+app.MapAuditLogsEndpoints();
 app.MapAuthEndpoints();
 app.MapWalletsEndpoints();
 app.MapBillersEndpoints();

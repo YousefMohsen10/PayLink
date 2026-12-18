@@ -50,7 +50,7 @@
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | TODO |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
-| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | TODO |
+| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | DONE |
 | SA-04 | Sayed | Evolve Notifications and Reconciliation to RabbitMQ consumers with idempotent handling and dead-letter visibility. | TODO |
 | SA-05 | Sayed | Upgrade CI for format/lint, build, tests, Docker builds, and a verified domain-line coverage gate of at least 70%. | TODO |
 | SA-06 | Sayed | Wire main-branch local auto-deploy and health verification into CI; document rollback on failure. | TODO |
@@ -79,6 +79,7 @@
 | 2026-12-17 | Sayed | SA-01 | Added notification delivery attempt tracking and bounded retry state; UnitTests pass (11/11). TDD commits: `181ee37` [RED], `5294e50` [GREEN], `4413f17` [REFACTOR]. Observer/event templates, persistence, and HC-5 integration remain in progress. |
 | 2026-12-17 | Sayed | SA-01 | Completed the in-process payment Observer, completion/refund templates, HTTP gateway adapter, EF Core notification/attempt tables and migration, and HC-5 coverage. `dotnet test PayLink.sln --no-restore -m:1` passed: 17 unit, 2 integration, and 2 architecture tests. TDD evidence: `05c896a` [RED], `57d2a53` [GREEN], `04b38e2` [RED], `5757bd6` [GREEN], `3a04708` [REFACTOR]. |
 | 2026-12-17 | Sayed | SA-02 | Implemented settlement CSV/JSON ingestion, exact-decimal matching, discrepancy and Daily Totals reporting, SQL report persistence, API routes, and a composition-root adapter that delegates eligible `Unknown` resolution to PaymentProcessing after three status re-queries. Evidence: 20 UnitTests and 2 ArchitectureTests passed, including HC-7 terminal-state preservation and wallet hold resolution through the payment orchestrator. |
+| 2026-12-18 | Sayed | SA-03 | Implemented immutable `AuditLog` entity, `AuditLogService` (`IAuditLogger`), EF Core `AuditLogs` configuration/migration (`20261218000000_AddAuditLogs`) with append-only `SaveChanges` immutability guard, money-movement and admin-action auditing in `WalletOperationsService`, `BillerCatalogAdministrationService`, and `ReconciliationService`, and read-only `GET /api/audit-logs` (`Admin`/`Support` RBAC, no mutation endpoints) on branch `feature/audit-log`. `dotnet test PayLink.sln --no-restore` passed: 56 UnitTests, 5 IntegrationTests, and 2 ArchitectureTests. |
 
 ## Repository Snapshot and Current Scope
 
@@ -106,7 +107,7 @@ The following implementation snapshot was carried forward from the previous `sta
 | FeesCommissions | Mohab | Scaffold only; strategies, promotions, commissions, and endpoints remain. |
 | FraudChecks | Mohab | Scaffold only; rule chain, limits, and endpoints remain. |
 | Notifications | Sayed | Scaffold only; Observer, retry behavior, and RabbitMQ consumer remain. |
-| Reconciliation | Sayed | Scaffold only; settlement processing, reporting, audit, and RabbitMQ projection remain. |
+| Reconciliation | Sayed | Settlement processing, reporting, and immutable AuditLog + endpoint are complete; RabbitMQ projection remains. |
 
 ## Team Rules
 
