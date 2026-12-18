@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npm run lint
       - run: npm run build
 
@@ -78,3 +78,44 @@ jobs:
           dotnet build mock-billers/SmsGateway/SmsGateway.csproj --configuration Release
       - name: Run mock biller integration tests
         run: python mock-billers/tests/integration_tests.py
+
+  compose-smoke:
+    name: Compose startup and deploy rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare local environment
+        run: cp .env.example .env
+      - name: Start the full stack
+        run: docker compose --project-name paylink --env-file .env up --build -d --remove-orphans
+      - name: Verify all services and live dependency health
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:5080/api/health -o /tmp/paylink-health.json; then
+              break
+            fi
+            sleep 5
+          done
+          python3 -c "import json; data=json.load(open('/tmp/paylink-health.json')); assert data.get('status') == 'Healthy', data"
+          running="$(docker compose --project-name paylink --env-file .env ps --services --status running)"
+          for service in db backend frontend rabbitmq electroco aquaco topupnet smsgateway; do
+            printf '%s\n' "$running" | grep -Fx "$service" >/dev/null || {
+              echo "Service is not running: $service"
+              docker compose --project-name paylink --env-file .env ps
+              exit 1
+            }
+          done
+      - name: Exercise deployment and rollback scripts
+        run: |
+          pwsh -NoLogo -NoProfile -File deploy/deploy-local.ps1 -ProjectName paylink -HealthTimeoutSeconds 180
+          pwsh -NoLogo -NoProfile -File deploy/rollback.ps1 -ProjectName paylink -HealthTimeoutSeconds 180
+          curl --fail --silent http://localhost:5080/api/health
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --project-name paylink --env-file .env logs --no-color
+      - name: Stop stack and remove test volumes
+        if: always()
+        run: docker compose --project-name paylink --env-file .env down --volumes --remove-orphans
