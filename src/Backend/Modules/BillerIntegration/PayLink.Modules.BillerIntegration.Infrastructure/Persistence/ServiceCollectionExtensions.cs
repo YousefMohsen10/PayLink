@@ -35,12 +35,21 @@ public static class ServiceCollectionExtensions
         var adapterOptions = new BillerAdapterOptions
         {
             ElectroCoBaseUrl = configuration[$"{BillerAdapterOptions.SectionName}:ElectroCoBaseUrl"] ?? new BillerAdapterOptions().ElectroCoBaseUrl,
+            ElectroCoVersion = configuration[$"{BillerAdapterOptions.SectionName}:ElectroCoVersion"] ?? "v1",
+            ElectroCoV2SigningSecret = configuration[$"{BillerAdapterOptions.SectionName}:ElectroCoV2SigningSecret"] ?? new BillerAdapterOptions().ElectroCoV2SigningSecret,
             AquaCoBaseUrl = configuration[$"{BillerAdapterOptions.SectionName}:AquaCoBaseUrl"] ?? new BillerAdapterOptions().AquaCoBaseUrl,
             TopUpNetBaseUrl = configuration[$"{BillerAdapterOptions.SectionName}:TopUpNetBaseUrl"] ?? new BillerAdapterOptions().TopUpNetBaseUrl,
             TimeoutSeconds = int.TryParse(configuration[$"{BillerAdapterOptions.SectionName}:TimeoutSeconds"], out var seconds) ? seconds : 10
         };
         var timeout = TimeSpan.FromSeconds(adapterOptions.TimeoutSeconds > 0 ? adapterOptions.TimeoutSeconds : 10);
-        services.AddScoped<IBillerAdapter>(_ => new ElectroCoAdapter(new HttpClient { BaseAddress = new Uri(adapterOptions.ElectroCoBaseUrl), Timeout = timeout }));
+        if (string.Equals(adapterOptions.ElectroCoVersion, "v2", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddScoped<IBillerAdapter>(_ => new ElectroCoV2Adapter(new HttpClient { BaseAddress = new Uri(adapterOptions.ElectroCoBaseUrl), Timeout = timeout }, adapterOptions.ElectroCoV2SigningSecret));
+        }
+        else
+        {
+            services.AddScoped<IBillerAdapter>(_ => new ElectroCoAdapter(new HttpClient { BaseAddress = new Uri(adapterOptions.ElectroCoBaseUrl), Timeout = timeout }));
+        }
         services.AddScoped<IBillerAdapter>(_ => new AquaCoAdapter(new HttpClient { BaseAddress = new Uri(adapterOptions.AquaCoBaseUrl), Timeout = timeout }));
         services.AddScoped<IBillerAdapter>(_ => new TopUpNetAdapter(new HttpClient { BaseAddress = new Uri(adapterOptions.TopUpNetBaseUrl), Timeout = timeout }));
         services.AddScoped<IBillerGateway, BillerGatewayService>();
