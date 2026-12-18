@@ -85,31 +85,32 @@
 
 ## Repository Snapshot and Current Scope
 
-The following implementation snapshot was carried forward from the previous `state.md`; update it when verified repository changes make it stale.
+The following snapshot summarizes the verified work across the current Youssef feature branches. These branches are intentionally separate and have not been merged.
 
 ### Git and Shared Infrastructure
 
 - The previous snapshot recorded `develop` at `7d4e9f0`, with the Phase 1 documentation and BuildingBlocks/data-access work merged there.
-- `.env.example` was not present in that snapshot.
-- `PayLink.Api` had a host skeleton and health route, but still needed module DI, JWT/RBAC, problem-details handling, OpenAPI endpoints, migration/seed wiring, and live dependency health checks.
-- `docker-compose.yml` had SQL Server, backend, and frontend services; RabbitMQ and mock-service wiring remained.
-- `mock-billers/` had placeholder Dockerfiles; runnable mock services and SmsGateway remained.
-- The React frontend was a skeleton; the requested user flows remained.
-- CI had build/test/frontend and Docker steps; formatting, coverage gate, mock image builds, and deployment remained.
-- Integration and load-test implementation remained.
+- `.env.example` contains local-only sample values for SQL Server, RabbitMQ, and the mock billers; `.env` remains gitignored.
+- `feature/rabbitmq-compose` wires SQL Server, backend, frontend, RabbitMQ, and all four mock services into Compose. Compose configuration validation passes CI; full container startup still needs a local end-to-end run.
+- `feature/live-dependency-health` applies the available AccountsWallet and BillerCatalog migrations in Development and checks SQL Server plus RabbitMQ readiness at `/api/health`. Seed data and migrations for the remaining modules are still pending team integration.
+- `feature/thin-react-ui` replaces the welcome page with a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin operations. Frontend CI is being verified; end-to-end flows await API integration.
+- `deploy/` contains local deployment and rollback scripts that snapshot application images and verify `/api/health`; end-to-end execution remains pending.
+- CI covers .NET build/tests, frontend lint/build, mock-biller integration tests, Compose validation, and Docker image builds. Coverage gates and full-stack deployment verification remain.
+- `feature/mock-billers` has runnable ElectroCo, AquaCo, TopUpNet, and SMS mock services with contract integration tests.
+- API host module registration, JWT/RBAC, RFC-7807 handling, OpenAPI coverage, and 20 working endpoints remain blocked until the module implementations on teammate branches are integrated.
 
 ### Module Snapshot
 
 | Module | Owner | Carried-forward state |
 |---|---|---|
-| AccountsWallet | Zeyad | Persistence entities/configuration/migration exist; auth, wallet operations/endpoints, concurrency handling, and TDD #1 remain. |
-| BillerCatalog | Zeyad | Persistence entities/configuration/migration exist; catalog behavior and endpoints remain. |
-| BillerIntegration | Zeyad | Scaffold only; adapters, callbacks, retries, and v2 change request remain. |
-| PaymentProcessing | Mohab | Scaffold only; payment state machine, idempotency, orchestration, and endpoints remain. |
-| FeesCommissions | Mohab | Scaffold only; strategies, promotions, commissions, and endpoints remain. |
-| FraudChecks | Mohab | Scaffold only; rule chain, limits, and endpoints remain. |
-| Notifications | Sayed | Scaffold only; Observer, retry behavior, and RabbitMQ consumer remain. |
-| Reconciliation | Sayed | Scaffold only; settlement processing, reporting, audit, and RabbitMQ projection remain. |
+| AccountsWallet | Zeyad | Persistence entities/configuration/migration are present in this branch; application behavior and endpoints are maintained on the team's integration branches and are not yet integrated here. |
+| BillerCatalog | Zeyad | Persistence entities/configuration/migration are present; catalog behavior/endpoints exist on `develop` but are not yet integrated into this feature branch. |
+| BillerIntegration | Zeyad | Scaffold only in this feature branch; provider adapters and callback behavior remain on the owner's work branch and are not integrated here. |
+| PaymentProcessing | Mohab | Scaffold only in this feature branch; the owner's implementation and endpoint contracts are available on `feature/payment-processing` but are not integrated here. |
+| FeesCommissions | Mohab | Scaffold only in this feature branch; the owner's implementation is on `feature/payment-processing` and is not integrated here. |
+| FraudChecks | Mohab | Scaffold only in this feature branch; the owner's implementation is on `feature/payment-processing` and is not integrated here. |
+| Notifications | Sayed | Observer/provider work is on `feature/notifications-observer`; RabbitMQ publisher/consumer evolution and integration remain with the owner. |
+| Reconciliation | Sayed | Reconciliation work is available on `develop`; audit and RabbitMQ projection integration remain with the owner. |
 
 ## Team Rules
 
