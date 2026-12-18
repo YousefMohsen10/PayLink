@@ -46,4 +46,17 @@ public sealed class FraudChecksPersistenceModelTests
         Assert.IsType<FraudAssessmentService>(scope.ServiceProvider.GetRequiredService<IFraudAssessment>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<FraudAdminService>());
     }
+
+    [Fact]
+    public void Ef_migrations_exist_and_match_current_model()
+    {
+        var options = new DbContextOptionsBuilder<FraudChecksDbContext>()
+            .UseSqlServer("Server=(localdb)\\MSSQLLocalDB;Database=PayLinkTests;Trusted_Connection=True")
+            .Options;
+
+        using var context = new FraudChecksDbContext(options);
+
+        Assert.NotEmpty(context.Database.GetMigrations());
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
 }
