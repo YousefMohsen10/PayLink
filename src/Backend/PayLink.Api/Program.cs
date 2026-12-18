@@ -10,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("PayLink")
     ?? throw new InvalidOperationException("ConnectionStrings:PayLink must be configured.");
 
+builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
 builder.Services.AddAccountsWalletPersistence(connectionString);
 builder.Services.AddBillerCatalogPersistence(connectionString);
 builder.Services.AddHttpClient("rabbitmq-health", client =>
@@ -18,6 +20,8 @@ builder.Services.AddHttpClient("rabbitmq-health", client =>
 });
 
 var app = builder.Build();
+app.UseExceptionHandler();
+app.MapOpenApi();
 
 if (app.Environment.IsDevelopment())
 {
