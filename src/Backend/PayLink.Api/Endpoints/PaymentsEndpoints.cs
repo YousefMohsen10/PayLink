@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using PayLink.Modules.PaymentProcessing.Application.DTOs;
 using PayLink.Modules.PaymentProcessing.Application.Services;
 using PayLink.Modules.PaymentProcessing.Domain.Exceptions;
@@ -35,7 +36,8 @@ public static class PaymentsEndpoints
         HttpContext httpContext,
         BillInquiryCommand command,
         PaymentOrchestratorService orchestrator,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         if (!IsPayer(httpContext.User))
         {
@@ -76,7 +78,6 @@ public static class PaymentsEndpoints
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
 
-        var idempotencyKey = httpContext.Request.Headers[IdempotencyKeyHeader].ToString();
         var role = ResolveRole(httpContext.User, "Customer");
 
         var execution = await orchestrator.PayBillAsync(command, payerAccountId, role, idempotencyKey, cancellationToken);
