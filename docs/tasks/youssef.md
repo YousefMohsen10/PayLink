@@ -14,38 +14,47 @@
 ## Tasks
 
 - [ ] **YO-01 — Environment and Compose foundation**
+  - Status: IN PROGRESS — Added `.env.example` and Compose wiring for SQL Server, API, frontend, and RabbitMQ; mock services are supplied by `feature/mock-billers`. Full container startup verification remains.
   - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
   - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
 
-- [ ] **YO-02 — Mock billers and SMS**
+- [x] **YO-02 — Mock billers and SMS**
+  - Status: DONE — Mock provider routes, fault toggles, integration tests, and SMS provider compatibility are implemented on `feature/mock-billers`; CI run 50280559727 passed all four jobs.
   - Build Dockerized ElectroCo v1, AquaCo SOAP/XML, TopUpNet asynchronous callback, and Mock SMS/Push services.
   - **Done when:** Fault toggles support HC-2 (12-second timeout), HC-3 (AquaCo refusal), HC-5 (SMS 503), HC-6 (duplicate callback), load-test fast mode, and SMS message inspection.
 
-- [ ] **YO-03 — ElectroCo v2 mock**
+- [x] **YO-03 — ElectroCo v2 mock**
+  - Status: DONE — v2 routes, integer-piaster contract, HMAC verification, scoped faults, and integration tests are implemented on `feature/mock-billers`; CI run 50046801804 passed all four jobs.
   - Add v2 routes, renamed JSON fields, integer piasters, HMAC-SHA256 verification, and delay/outage toggles.
   - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
 
 - [ ] **YO-04 — API host and OpenAPI**
+  - Status: IN PROGRESS — API host uses the current `develop` composition root, registers AccountsWallet, BillerCatalog, BillerIntegration persistence, PaymentProcessing, Notifications, and Reconciliation; enables JWT bearer, Problem Details, and OpenAPI with a bearer security scheme and documented `Idempotency-Key` headers. Fees/Fraud modules and their endpoints remain pending their owner branch integration.
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
 - [ ] **YO-05 — Startup and health**
+  - Status: IN PROGRESS — Development startup applies available EF migrations and idempotently seeds AccountsWallet and BillerCatalog; `/api/health` checks SQL Server and RabbitMQ. Full-stack runtime verification is pending.
   - Configure development migration/seed behavior and live dependency health checks.
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [ ] **YO-06 — Thin React UI**
+  - Status: IN PROGRESS — Added a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin actions on `feature/thin-react-ui`; frontend lint/build passed. Payment/support/admin routes await the owner's module integration for end-to-end validation.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
 - [ ] **YO-07 — RabbitMQ Compose wiring**
+  - Status: IN PROGRESS — RabbitMQ management service, persistent volume, health check, and backend management credentials are configured. RabbitMQ event publisher/consumer integration remains with Sayed.
   - Add RabbitMQ and its management configuration; coordinate credentials/connection settings with Sayed.
   - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
 
 - [ ] **YO-08 — Local deploy and rollback**
+  - Status: IN PROGRESS — Added PowerShell deployment/rollback scripts with previous-image snapshots and health verification; full-stack CI smoke test is exercising them.
   - Implement `deploy/deploy-local.ps1` and `deploy/rollback.ps1`; tag/retain the previous image, deploy the new stack, and restore on rollback.
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
 - [ ] **YO-09 — README, deployment comparison, and prompt log**
+  - Status: IN PROGRESS — Added a two-command clean-clone README, one-page deployment comparison, and two Phase 2 prompt-log entries. Clean-clone validation is included in the full-stack smoke test.
   - Document clean-clone startup in exactly two commands; compare local Compose, cloud VM, and managed containers by cost, scaling, and risk; add at least 2 Phase 2 prompt-log entries.
   - **Done when:** A fresh-clone walkthrough succeeds, the comparison is one page, and at least 1 prompt entry is Rejected/Fixed.
 
