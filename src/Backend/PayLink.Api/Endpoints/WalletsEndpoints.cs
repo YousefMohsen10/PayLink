@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using PayLink.Modules.AccountsWallet.Application.DTOs;
 using PayLink.Modules.AccountsWallet.Application.Services;
 using PayLink.Modules.AccountsWallet.Domain.Exceptions;
@@ -20,11 +22,38 @@ public static class WalletsEndpoints
             .WithName("GetMyWalletTransactions");
 
         walletsGroup.MapPost("/top-up/card", TopUpByCardAsync)
-            .WithName("TopUpWalletByCard");
+            .WithName("TopUpWalletByCard")
+            .WithOpenApi(operation =>
+            {
+                operation.Parameters ??= new List<IOpenApiParameter>();
+                operation.Parameters ??= new List<IOpenApiParameter>();
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = IdempotencyKeyHeader,
+                    In = ParameterLocation.Header,
+                    Required = false,
+                    Description = "Optional idempotency key for safe top-up retries.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String }
+                });
+                return operation;
+            });
 
         endpoints.MapPost("/api/agent/wallets/{id:guid}/top-up", AgentCashTopUpAsync)
             .WithTags("AgentWallets")
-            .WithName("AgentCashTopUp");
+            .WithName("AgentCashTopUp")
+            .WithOpenApi(operation =>
+            {
+                operation.Parameters ??= new List<IOpenApiParameter>();
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = IdempotencyKeyHeader,
+                    In = ParameterLocation.Header,
+                    Required = false,
+                    Description = "Optional idempotency key for safe agent top-up retries.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String }
+                });
+                return operation;
+            });
 
         return endpoints;
     }
