@@ -43,7 +43,7 @@
 | YO-02 | Youssef | Deliver controllable ElectroCo v1, AquaCo SOAP/XML, TopUpNet async, and Mock SMS services with Docker support and required fault toggles. | DONE |
 | YO-03 | Youssef | Add ElectroCo v2 mock routes, renamed fields, piasters, HMAC verification, and the 12-second/outage test toggles. | DONE |
 | YO-04 | Youssef | Wire API host composition, module registration, auth/RBAC and error handling; expose at least 20 working OpenAPI endpoints. | TODO |
-| YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | TODO |
+| YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | IN PROGRESS |
 | YO-06 | Youssef | Deliver thin React UI for auth, wallet, bill payment, support/reconciliation, and admin demo flows. | TODO |
 | YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers. | IN PROGRESS |
 | YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | IN PROGRESS |
@@ -77,6 +77,7 @@
 | 2026-12-17 | Youssef | YO-02 | Added AquaCo `BILLER_REFUSED` fault toggle and integration coverage. CI run [50051151856](https://github.com/YousefMohsen10/PayLink/actions/runs/50051151856) passed Frontend, Backend, Mock Billers Integration, and Docker images; mock fault/load/inspection acceptance checks are covered. |
 | 2026-12-17 | Youssef | YO-03 | Added ElectroCo v2 routes, integer piasters, HMAC validation, scoped delay/outage toggles, and contract tests. CI run 50046801804 passed all four jobs; external provider contract approval remains a handoff, not part of mock implementation completion. |
 | 2026-12-18 | Youssef | YO-08 | Added local PowerShell deployment and rollback scripts. They preserve prior application image tags, deploy with Docker Compose, and verify `/api/health`; end-to-end execution is still pending. |
+| 2026-12-18 | Youssef | YO-05 | Added Development-mode migrations for the available AccountsWallet and BillerCatalog DbContexts and changed `/api/health` to return dependency status and HTTP 503 when SQL Server or RabbitMQ is unhealthy. Full seed data and other module migrations remain dependent on the team integration baseline. |
 | 2026-12-18 | Youssef | YO-07 | Added RabbitMQ management service, persistent broker volume, health check, and backend connection settings on `feature/rabbitmq-compose`. Publisher/consumer integration and live container verification remain pending. |
 
 ## Repository Snapshot and Current Scope
