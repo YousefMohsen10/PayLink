@@ -14,12 +14,12 @@
 ## Tasks
 
 - [ ] **YO-01 — Environment and Compose foundation**
-  - Status: IN PROGRESS — Added `.env.example` and Compose wiring for SQL Server, API, frontend, and RabbitMQ; mock services are supplied by `feature/mock-billers`. Full container startup verification remains.
+  - Status: IN PROGRESS — Added `.env.example` and Compose wiring for SQL Server, API, frontend, and RabbitMQ; all four mock services are included in the consolidated Phase 2 stack. Full container startup verification remains.
   - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
   - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
 
 - [x] **YO-02 — Mock billers and SMS**
-  - Status: DONE — Mock provider routes, fault toggles, integration tests, and SMS provider compatibility are implemented on `feature/mock-billers`; CI run 50280559727 passed all four jobs.
+  - Status: DONE — Mock provider routes, fault toggles, integration tests, and SMS provider compatibility are included in this branch; CI run 50280559727 passed all four jobs.
   - Build Dockerized ElectroCo v1, AquaCo SOAP/XML, TopUpNet asynchronous callback, and Mock SMS/Push services.
   - **Done when:** Fault toggles support HC-2 (12-second timeout), HC-3 (AquaCo refusal), HC-5 (SMS 503), HC-6 (duplicate callback), load-test fast mode, and SMS message inspection.
 
@@ -39,7 +39,7 @@
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [ ] **YO-06 — Thin React UI**
-  - Status: IN PROGRESS — Added a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin actions on `feature/thin-react-ui`; frontend lint/build passed. Payment/support/admin routes await the owner's module integration for end-to-end validation.
+  - Status: IN PROGRESS — Added a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin actions in the consolidated frontend; frontend lint/build passed. Payment/support/admin routes await the owner's module integration for end-to-end validation.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
