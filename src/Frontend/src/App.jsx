@@ -17,8 +17,8 @@ const sections = [
     label: 'Authentication',
     description: 'Register a customer or sign in, then paste the returned JWT into the access-token field.',
     actions: [
-      { id: 'register', title: 'Register account', method: 'POST', path: '/api/auth/register', body: '{\n  "email": "customer@example.com",\n  "password": "ChangeThis123!",\n  "phoneNumber": "01000000000"\n}', description: 'Create a customer account. Adjust the JSON to the current RegisterAccountCommand contract.' },
-      { id: 'login', title: 'Login', method: 'POST', path: '/api/auth/login', body: '{\n  "email": "customer@example.com",\n  "password": "ChangeThis123!"\n}', description: 'Sign in and copy the returned access token into the token field above.' },
+      { id: 'register', title: 'Register account', method: 'POST', path: '/api/auth/register', body: '{\n  "fullName": "Demo Customer",\n  "email": "customer@example.com",\n  "phoneNumber": "01000000000",\n  "password": "ChangeThis123!",\n  "role": "Customer"\n}', description: 'Create a customer account using the RegisterAccountCommand contract.' },
+      { id: 'login', title: 'Login', method: 'POST', path: '/api/auth/login', body: '{\n  "email": "customer@example.com",\n  "password": "ChangeThis123!"\n}', description: 'Sign in. The returned access token is applied automatically to protected requests.' },
     ],
   },
   {
@@ -39,7 +39,7 @@ const sections = [
       { id: 'active-billers', title: 'Active billers', method: 'GET', path: '/api/billers/', description: 'List active billers.' },
       { id: 'biller-services', title: 'Biller services', method: 'GET', path: '/api/billers/ElectroCo/services', description: 'Replace ElectroCo with the selected biller code.' },
       { id: 'service-details', title: 'Service details', method: 'GET', path: '/api/billers/ElectroCo/services/ELECTRICITY', description: 'Replace the biller and service codes.' },
-      { id: 'bill-inquiry', title: 'Bill inquiry', method: 'POST', path: '/api/payments/inquiry', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "accountNumber": "123456789"\n}', description: 'Check bill details using the BillInquiryCommand contract; the payment API routes are pending the team-owned endpoint integration.' },
+      { id: 'bill-inquiry', title: 'Bill inquiry', method: 'POST', path: '/api/payments/inquiry', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "inputs": {\n    "accountNumber": "123456789"\n  }\n}', description: 'Check bill details using the BillInquiryCommand contract.' },
     ],
   },
   {
@@ -47,7 +47,7 @@ const sections = [
     label: 'Payments',
     description: 'Pay an inquired bill, check its status, and request a post-completion refund.',
     actions: [
-      { id: 'pay-bill', title: 'Pay bill', method: 'POST', path: '/api/payments/', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "accountNumber": "123456789"\n}', idempotency: true, description: 'Send the payment command. A unique Idempotency-Key is required for safe retries; the payment endpoint is pending the team-owned module integration.' },
+      { id: 'pay-bill', title: 'Pay bill', method: 'POST', path: '/api/payments/', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "billAmount": 100,\n  "inputs": {\n    "accountNumber": "123456789"\n  }\n}', idempotency: true, description: 'Pay the bill using a unique Idempotency-Key header.' },
       { id: 'payment-status', title: 'Payment status', method: 'GET', path: '/api/payments/REPLACE_WITH_PAYMENT_REFERENCE', description: 'Replace the final path segment with the payment reference.' },
       { id: 'refund-request', title: 'Create refund request', method: 'POST', path: '/api/payments/REPLACE_WITH_PAYMENT_REFERENCE/refund-requests', body: '{\n  "reason": "Customer requested a review"\n}', description: 'Create a support-reviewed refund request for a completed payment.' },
     ],
@@ -57,7 +57,7 @@ const sections = [
     label: 'Support',
     description: 'Review payment timelines, refund requests, and account block status.',
     actions: [
-      { id: 'support-timeline', title: 'Payment timeline', method: 'GET', path: '/api/support/payments/REPLACE_WITH_PAYMENT_REFERENCE', description: 'Load the support timeline for a payment reference; support endpoints are pending the team-owned module integration.' },
+      { id: 'support-timeline', title: 'Payment timeline', method: 'GET', path: '/api/support/payments/REPLACE_WITH_PAYMENT_REFERENCE', description: 'Load the support timeline for a payment reference (Support or Admin role required).' },
       { id: 'refund-review', title: 'Review refund request', method: 'PATCH', path: '/api/support/refund-requests/REPLACE_WITH_REFUND_ID', body: '{\n  "approve": true,\n  "reviewNote": "Reviewed by support"\n}', description: 'Approve or reject a refund request.' },
       { id: 'account-block', title: 'Block or unblock account', method: 'PATCH', path: '/api/support/accounts/REPLACE_WITH_ACCOUNT_ID/block', body: '{\n  "isBlocked": true,\n  "reason": "Manual support review"\n}', description: 'Update the manual account block status.' },
     ],
@@ -74,7 +74,7 @@ const sections = [
   {
     id: 'admin',
     label: 'Administration',
-    description: 'Inspect the biller catalog. Fee/fraud configuration endpoints are pending the team-owned module integration.',
+    description: 'Inspect biller, fee, and fraud administration settings.',
     actions: [
       { id: 'admin-billers', title: 'Biller administration', method: 'GET', path: '/api/admin/billers/', description: 'List configured billers (Admin role required).' },
       { id: 'fee-config', title: 'Fee configuration', method: 'GET', path: '/api/admin/config/fees/', description: 'Read current fee settings.' },
@@ -166,12 +166,17 @@ export default function App() {
     const headers = {}
     if (token.trim()) headers.Authorization = `Bearer ${token.trim()}`
     if (action.method !== 'GET' && action.method !== 'DELETE') headers['Content-Type'] = 'application/json'
-    if (values.idempotencyKey.trim()) headers['Idempotency-Key'] = values.idempotencyKey.trim()
+    const generatedIdempotencyKey = action.idempotency
+      ? (values.idempotencyKey.trim() || crypto.randomUUID())
+      : ''
+    if (generatedIdempotencyKey) headers['Idempotency-Key'] = generatedIdempotencyKey
 
     let requestBody
     if (action.method !== 'GET' && action.method !== 'DELETE' && values.body.trim()) {
       try {
-        requestBody = JSON.stringify(JSON.parse(values.body))
+        const parsedBody = JSON.parse(values.body)
+        if (action.id === 'card-topup') parsedBody.idempotencyKey = generatedIdempotencyKey
+        requestBody = JSON.stringify(parsedBody)
       } catch {
         setRequestError('The request body is not valid JSON.')
         setBusyId('')
@@ -185,6 +190,9 @@ export default function App() {
       const raw = await result.text()
       let data = raw
       try { data = raw ? JSON.parse(raw) : null } catch { /* Keep plain-text responses readable. */ }
+      if (result.ok && action.id === 'login' && typeof data?.accessToken === 'string') {
+        setToken(data.accessToken)
+      }
       setResponse({ title: action.title, method: action.method, path: values.path, status: result.status, ok: result.ok, data })
     } catch (error) {
       setRequestError(error instanceof Error ? error.message : 'The request failed.')
