@@ -6,6 +6,7 @@ using PayLink.Modules.BillerIntegration.Application.Abstractions;
 using PayLink.Modules.BillerIntegration.Application.DTOs;
 using PayLink.Modules.BillerIntegration.Application.Services;
 using PayLink.Modules.BillerIntegration.Domain.Entities;
+using PayLink.Modules.BillerIntegration.Infrastructure.Adapters;
 using Xunit;
 
 namespace PayLink.UnitTests.BillerIntegration;
@@ -49,6 +50,20 @@ public sealed class BillerIntegrationWorkflowTests
         Assert.Single(repository.Callbacks);
     }
 
+    [Fact]
+    public async Task ElectroCo_v2_uses_renamed_fields_piasters_and_hmac_signature_HC8()
+    {
+        var handler = new RecordingHandler("{\"status\":\"completed\",\"reference\":\"EC2-1\"}");
+        var adapter = new ElectroCoV2Adapter(new HttpClient(handler) { BaseAddress = new Uri("https://electroco.test") }, "v2-secret");
+
+        var result = await adapter.PayAsync(new BillerPaymentRequest("ELECTROCO", "ELEC-BILL", "PLK-V2", 12.34m, new Dictionary<string, string> { ["meterNumber"] = "123456" }));
+
+        Assert.Equal(BillerPaymentStatus.Completed, result.Status);
+        Assert.Contains("amount_piasters\":1234", handler.Body);
+        Assert.Contains("meter_id\":\"123456", handler.Body);
+        Assert.True(handler.Request!.Headers.Contains("X-ElectroCo-Signature"));
+    }
+
     private sealed class FixedClock : IDateTimeProvider
     {
         public DateTimeOffset UtcNow => Now;
@@ -73,5 +88,18 @@ public sealed class BillerIntegrationWorkflowTests
         public Task AddTransactionAsync(BillerTransaction transaction, CancellationToken cancellationToken = default) { Transactions.Add(transaction); return Task.CompletedTask; }
         public Task AddCallbackAsync(BillerCallbackLog callback, CancellationToken cancellationToken = default) { Callbacks.Add(callback); return Task.CompletedTask; }
         public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class RecordingHandler(string responseJson) : HttpMessageHandler
+    {
+        public HttpRequestMessage? Request { get; private set; }
+        public string Body { get; private set; } = string.Empty;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Request = request;
+            Body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(responseJson, Encoding.UTF8, "application/json") };
+        }
     }
 }
