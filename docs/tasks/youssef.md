@@ -49,6 +49,7 @@
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
 - [ ] **YO-09 — README, deployment comparison, and prompt log**
+  - Status: IN PROGRESS — Rewrote the README for the Phase 2 stack, added a two-command clean-clone walkthrough and deployment comparison, and recorded two Phase 2 prompt-log entries. Fresh-clone execution remains to be verified.
   - Document clean-clone startup in exactly two commands; compare local Compose, cloud VM, and managed containers by cost, scaling, and risk; add at least 2 Phase 2 prompt-log entries.
   - **Done when:** A fresh-clone walkthrough succeeds, the comparison is one page, and at least 1 prompt entry is Rejected/Fixed.
 
