@@ -36,8 +36,7 @@ public static class PaymentsEndpoints
         HttpContext httpContext,
         BillInquiryCommand command,
         PaymentOrchestratorService orchestrator,
-        CancellationToken cancellationToken,
-        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
+        CancellationToken cancellationToken)
     {
         if (!IsPayer(httpContext.User))
         {
@@ -65,7 +64,8 @@ public static class PaymentsEndpoints
         HttpContext httpContext,
         PayBillCommand command,
         PaymentOrchestratorService orchestrator,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         if (!IsPayer(httpContext.User))
         {
