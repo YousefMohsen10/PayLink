@@ -45,7 +45,7 @@
 | YO-04 | Youssef | Wire API host composition, module registration, auth/RBAC and error handling; expose at least 20 working OpenAPI endpoints. | IN PROGRESS |
 | YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | DONE |
 | YO-06 | Youssef | Deliver thin React UI for auth, wallet, bill payment, support/reconciliation, and admin demo flows. | IN PROGRESS |
-| YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers. | IN PROGRESS |
+| YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers; verify API and both consumer containers use the configured broker. | IN PROGRESS |
 | YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | DONE |
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | DONE |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
@@ -81,6 +81,7 @@
 | 2026-12-17 | Sayed | SA-01 | Completed the in-process payment Observer, completion/refund templates, HTTP gateway adapter, EF Core notification/attempt tables and migration, and HC-5 coverage. `dotnet test PayLink.sln --no-restore -m:1` passed: 17 unit, 2 integration, and 2 architecture tests. TDD evidence: `05c896a` [RED], `57d2a53` [GREEN], `04b38e2` [RED], `5757bd6` [GREEN], `3a04708` [REFACTOR]. |
 | 2026-12-17 | Sayed | SA-02 | Implemented settlement CSV/JSON ingestion, exact-decimal matching, discrepancy and Daily Totals reporting, SQL report persistence, API routes, and a composition-root adapter that delegates eligible `Unknown` resolution to PaymentProcessing after three status re-queries. Evidence: 20 UnitTests and 2 ArchitectureTests passed, including HC-7 terminal-state preservation and wallet hold resolution through the payment orchestrator. |
 | 2026-12-18 | Sayed | SA-04 | Implemented the RabbitMQ publisher, separate Notifications and Reconciliation consumers/queues in Compose, bounded retry and dead-letter handling, notification event/channel deduplication with pending-delivery resume, and an idempotent Reconciliation outcome projection with migrations. `dotnet build src/Backend/PayLink.Api/PayLink.Api.csproj --no-restore -m:1` passed and `docker compose config --quiet` passed with a local sample SQL password. Acceptance tests and live broker verification remain; the transactional outbox is documented as follow-up reliability work. |
+| 2026-12-18 | Youssef | YO-07 | Started a focused follow-up from current `develop`: normalized `.env.example` to the exact `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, and `RABBITMQ_VHOST` variables consumed by Compose, and extended the Compose smoke check to assert that both `notifications-consumer` and `reconciliation-consumer` stay running. CI verification is pending; task remains IN PROGRESS. |
 
 ## Repository Snapshot and Current Scope
 
@@ -108,8 +109,8 @@ The following snapshot describes the current consolidated `feature/phase2-integr
 | PaymentProcessing | Mohab | Payment state machine/orchestration and endpoint contracts are integrated into the consolidated branch; full flow awaits fee/fraud schema readiness and a real biller adapter. |
 | FeesCommissions | Mohab | Fee strategies/calculator and admin endpoint are integrated; schema migrations and seeded fee rules are not yet available in this branch. |
 | FraudChecks | Mohab | Fraud rule chain/assessment and admin endpoints are integrated; schema migrations are not yet available in this branch. |
-| Notifications | Sayed | In-process Observer, provider adapter, and persistence are integrated; RabbitMQ publisher/consumer evolution remains with Sayed. |
-| Reconciliation | Sayed | Settlement ingestion/reporting and payment gateway adapter are integrated; RabbitMQ projection/audit evolution remains with Sayed. |
+| Notifications | Sayed | In-process Observer, provider adapter, RabbitMQ publisher/consumer evolution, and persistence are integrated; acceptance tests and live broker verification remain. |
+| Reconciliation | Sayed | Settlement ingestion/reporting, payment gateway adapter, and RabbitMQ outcome projection are integrated; acceptance tests and live broker verification remain. |
 
 ## Team Rules
 
