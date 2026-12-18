@@ -80,6 +80,18 @@ public static class PaymentsEndpoints
 
         var role = ResolveRole(httpContext.User, "Customer");
 
+        // Minimal API binds [FromHeader] in HTTP requests. Resolve it explicitly as well
+        // so direct endpoint invocations (unit tests and internal callers) honor the request header.
+        idempotencyKey ??= httpContext.Request.Headers[IdempotencyKeyHeader].FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return Results.Problem(
+                title: "IDEMPOTENCY_KEY_REQUIRED",
+                detail: "Idempotency-Key header is required.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
         var execution = await orchestrator.PayBillAsync(command, payerAccountId, role, idempotencyKey, cancellationToken);
 
         if (execution.Payment is not null && execution.HttpStatusCode is StatusCodes.Status200OK or StatusCodes.Status202Accepted)
