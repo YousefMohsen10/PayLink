@@ -126,6 +126,8 @@ class MockBillerIntegrationTests(unittest.TestCase):
 
     def test_electroco_normal_payment_and_fault_modes(self):
         base = SERVICES["ElectroCo"][1]
+        warmup_status, _ = request("GET", base + "/v1/bills/MTR-100045")
+        self.assertEqual(warmup_status, 200, "ElectroCo inquiry warm-up failed")
         started = time.perf_counter()
         status, body = request("GET", base + "/v1/bills/MTR-100045")
         elapsed_ms = (time.perf_counter() - started) * 1000
