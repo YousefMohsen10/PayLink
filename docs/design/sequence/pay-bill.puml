@@ -1,0 +1,537 @@
+@startuml
+title PayLink - Pay a Bill (Sequence Diagram - Phase 1 Final)
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 16
+skinparam BoxPadding 10
+skinparam maxMessageSize 110
+
+skinparam sequence {
+    ArrowColor #34495E
+    LifeLineBorderColor #7F8C8D
+    LifeLineBackgroundColor #FFFFFF
+    ParticipantBorderColor #34495E
+    ParticipantBackgroundColor #F8F9FA
+    ActorBorderColor #34495E
+    ActorBackgroundColor #FFFFFF
+    GroupBorderColor #34495E
+    GroupBackgroundColor #F8F9FA
+}
+
+actor "Customer\n(or Agent)" as Customer
+
+participant "PayLink API\n(ASP.NET Core 10)" as API
+
+box "PayLink - Modular Monolith"
+    participant "Payment Processing\nModule" as Payment
+    participant "Biller Catalog\nModule" as Catalog
+    participant "Fees & Commissions\nModule" as Fees
+    participant "Fraud Checks\nModule" as Fraud
+    participant "Accounts & Wallet\nModule" as Wallet
+    participant "Biller Integration\nModule" as Integration
+    participant "Notifications\nModule" as Notifications
+    participant "Reconciliation &\nAudit Module" as ReconAudit
+end box
+
+participant "External Biller" as Biller
+
+' =====================================================
+' 1. PAYMENT REQUEST AND IDEMPOTENCY (FR-9, FR-10, HC-1)
+' =====================================================
+
+Customer -> API : POST /api/payments\nPaymentRequest + Idempotency-Key
+activate API
+
+API -> API : Authenticate JWT, check RBAC,\nvalidate payload & decimal(18,2) precision
+
+alt Invalid request or unauthorized
+    API --> Customer : 400 / 401 / 403\nValidation or authorization error
+else Valid request
+
+    API -> Payment : InitiatePayment(payerAccountId, request, idempotencyKey)
+    activate Payment
+
+    Payment -> Payment : Lookup IdempotencyRecord by\nUNIQUE(AccountId, IdempotencyKey) [AM-09]
+
+    alt Duplicate idempotency key (HC-1)
+        Payment -> Payment : Compare SHA-256 RequestHash
+
+        alt Identical RequestHash
+            Payment --> API : Return original payment result\n(no duplicate hold or biller call)
+            API --> Customer : Original payment response
+        else Mismatched RequestHash
+            Payment --> API : Idempotency payload mismatch
+            API --> Customer : 409 Conflict\nIDEMPOTENCY_KEY_PAYLOAD_MISMATCH
+        end
+
+    else New idempotency key
+
+        Payment -> Payment : Register IdempotencyRecord\n(Status = Processing, RequestHash)
+
+        ' =================================================
+        ' 2. BILLER SERVICE VALIDATION AND INQUIRY (FR-6..FR-8)
+        ' =================================================
+
+        Payment -> Catalog : ValidateBillerService(billerId, serviceId, inputs)
+        activate Catalog
+        Catalog --> Payment : Active service metadata, required fields & min/max
+        deactivate Catalog
+
+        alt Invalid or disabled biller service
+            Payment -> Payment : Save rejected idempotency result
+            Payment --> API : Biller unavailable (BILLER_DISABLED)
+            API --> Customer : 422 Unprocessable Entity\nBiller service disabled or invalid
+
+        else Valid active biller service
+
+            opt Biller supports live bill inquiry (ElectroCo / AquaCo)
+                Payment -> Integration : InquireBill(service, customerInputs)
+                activate Integration
+
+                Integration -> Biller : Live bill inquiry via adapter
+                activate Biller
+                Biller --> Integration : Bill details & exact billAmount
+                deactivate Biller
+
+                Integration --> Payment : Inquiry result (validates AquaCo no-overpayment)
+                deactivate Integration
+            end
+
+            ' =================================================
+            ' 3. FEES AND TOTAL CALCULATION (FR-16)
+            ' =================================================
+
+            Payment -> Fees : CalculateFees(billAmount, billerId, serviceId)
+            activate Fees
+            Fees --> Payment : serviceFee + totalAmount\n(decimal, AwayFromZero)
+            deactivate Fees
+
+            note right of Fees
+                Fees from runtime config (FR-16, FR-24):
+                - ElectroCo / AquaCo: fixed 2.50 EGP
+                - TopUpNet: 1.5% (min 1.00 EGP)
+                - NetCo (optional): 2.00 / 4.00 EGP tiered
+                - Active single-biller promo: 0.00 EGP
+                Total = billAmount + serviceFee.
+            end note
+
+            ' =================================================
+            ' 4. CREATE INITIATED PAYMENT & RUN FRAUD CHAIN (FR-18, FR-19, FR-21)
+            ' =================================================
+
+            Payment -> Payment : Create Payment (Status = Initiated)\n+ append PaymentStateHistory
+
+            Payment -> Fraud : EvaluateFraudChain(payerAccountId,\nbillAmount, verificationTier)
+            activate Fraud
+            Fraud -> Fraud : Chain of Responsibility:\n1) Account not Blocked\n2) Single min/max (5 - 10,000 EGP billAmount)\n3) Daily limit (5,000 Basic / 30,000 Verified)\n4) Velocity (>5 attempts in 60s -> 10-min block)
+            Fraud --> Payment : Fraud evaluation result
+            deactivate Fraud
+
+            alt Fraud check failed
+                opt Velocity threshold exceeded (>5 in 60s, FR-19)
+                    Payment -> Wallet : BlockAccountTemporarily(payerAccountId, 10 min)
+                    activate Wallet
+                    Wallet -> ReconAudit : RecordAuditLog(AccountVelocityBlocked, who, when, why) [FR-25]
+                    Wallet --> Payment : Account blocked for 10 min
+                    deactivate Wallet
+                end
+
+                Payment -> Payment : Transition Initiated -> Rejected (terminal)\n+ append PaymentStateHistory
+                Payment -> Payment : Save idempotency result
+                Payment --> API : Payment Rejected (fraud/limit reason)
+                API --> Customer : 422 / 403 Payment Rejected\n(clear rule/limit reason; zero funds held)
+
+            else Fraud check passed
+
+                ' =============================================
+                ' 5. ATOMIC LEDGER FUNDS HOLD (FR-5, FR-12, HC-4)
+                ' =============================================
+
+                Payment -> Wallet : PlaceHold(payerAccountId, totalAmount, paymentId)
+                activate Wallet
+
+                Wallet -> Wallet : Acquire SQL Server row lock / RowVersion\nCompute derived availableBalance from LedgerEntries
+
+                opt Sufficient wallet funds
+                    Wallet -> Wallet : Append immutable LedgerEntry\n(Type = PaymentHold, decimal(18,2))\nCreate active WalletHold\n(derived availableBalance decreases; heldBalance increases)
+                    Wallet -> ReconAudit : RecordAuditLog(PaymentHold, who, when, why) [FR-25]
+                end
+
+                Wallet --> Payment : HoldResult (Created(holdId) | INSUFFICIENT_FUNDS)
+                deactivate Wallet
+
+                alt Hold rejected - Insufficient wallet funds (or concurrent race lost, HC-4)
+
+                    Payment -> Payment : Transition Initiated -> Rejected (terminal)\n+ append PaymentStateHistory
+                    Payment -> Payment : Save idempotency result
+                    Payment --> API : Payment Rejected (INSUFFICIENT_FUNDS)
+                    API --> Customer : 422 Unprocessable Entity\nPayment Rejected (Insufficient funds)
+
+                else Hold created - Sufficient wallet funds
+
+                    Payment -> Payment : Transition Initiated -> FundsHeld\n+ append PaymentStateHistory
+
+                    ' =========================================
+                    ' 6. BILLER PAYMENT DISPATCH (FR-11, FR-15)
+                    ' =========================================
+
+                    Payment -> Payment : Transition FundsHeld -> SentToBiller\n+ append PaymentStateHistory
+
+                    Payment -> Integration : ProcessPayment(paymentRef, billerCode,\nbillAmount, inputs)
+                    activate Integration
+
+                    Integration -> Biller : Submit payment via protocol adapter\n(ElectroCo REST / AquaCo SOAP XML)
+                    activate Biller
+
+                    alt Biller confirms within 10s
+                        Biller --> Integration : Payment confirmed (billerRef)
+                    else Biller refuses (e.g., AquaCo error code, HC-3)
+                        Biller --> Integration : Payment refused (errorCode, reason)
+                    else Live biller timeout after 10 seconds (HC-2, FR-13)
+                        ... 10 seconds live-biller timeout elapsed ...
+                        Biller --x Integration : No response / timeout
+                    end
+
+                    deactivate Biller
+                    Integration --> Payment : BillerOutcome (Confirmed | Refused | Timeout)
+                    deactivate Integration
+
+                    alt Synchronous biller - confirmed response
+
+                        ' =====================================
+                        ' 7. SETTLE HOLD, FEES & COMMISSION (FR-5, FR-17)
+                        ' =====================================
+
+                        Payment -> Payment : Transition SentToBiller -> Completed (terminal)\n+ append PaymentStateHistory
+
+                        Payment -> Wallet : CaptureHold(paymentId)
+                        activate Wallet
+                        Wallet -> Wallet : Append immutable LedgerEntry\n(Type = PaymentCapture, decimal(18,2))\nMark WalletHold = Captured
+                        Wallet -> ReconAudit : RecordAuditLog(PaymentCapture, who, when, why) [FR-25]
+                        Wallet --> Payment : Hold captured
+                        deactivate Wallet
+
+                        Payment -> Fees : FinalizeFeeAndCommission(paymentId,\nserviceFee, agentAccountId)
+                        activate Fees
+                        Fees -> Wallet : CreditFeeAndCommission(serviceFee, agentAccountId)
+                        activate Wallet
+                        Wallet -> Wallet : Append immutable FeeIncome LedgerEntry;\nif Agent & serviceFee > 0, append 40%\nAgentCommission LedgerEntry [FR-17]
+                        Wallet -> ReconAudit : RecordAuditLog(FeeAndCommission, who, when, why) [FR-25]
+                        Wallet --> Fees : Ledger entries committed
+                        deactivate Wallet
+                        Fees --> Payment : Fee and commission finalized
+                        deactivate Fees
+
+                        ' =====================================
+                        ' 8. ASYNC COMPLETION NOTIFICATIONS (FR-22, FR-23, HC-5)
+                        ' =====================================
+
+                        Payment -->> Notifications : Publish PaymentCompleted event
+                        activate Notifications
+
+                        par SMS notification
+                            Notifications -> Notifications : Render template & dispatch SMS
+                        else Push notification
+                            Notifications -> Notifications : Render template & dispatch Push
+                        end
+
+                        opt Notification delivery failure (HC-5)
+                            Notifications -> Notifications : Retry up to 3 times;\nthen mark Status = Undelivered [FR-23]
+                            note right of Notifications
+                                Notification failure NEVER reverts
+                                Completed payment state or ledger.
+                            end note
+                        end
+
+                        deactivate Notifications
+
+                        Payment -> Payment : Save idempotency result
+                        Payment --> API : Completed payment receipt
+                        API --> Customer : 200 OK\nPayment Completed
+
+                    else Synchronous biller - refusal (e.g., AquaCo error code, HC-3)
+
+                        Payment -> Payment : Transition SentToBiller -> Failed\n+ append PaymentStateHistory
+
+                        Payment -> Wallet : ReleaseHold(paymentId, reason)
+                        activate Wallet
+                        Wallet -> Wallet : Append immutable LedgerEntry\n(Type = HoldRelease, decimal(18,2))\nMark WalletHold = Released\n(derived availableBalance restored)
+                        Wallet -> ReconAudit : RecordAuditLog(HoldRelease, who, when, why) [FR-25]
+                        Wallet --> Payment : Hold released
+                        deactivate Wallet
+
+                        Payment -> Payment : Transition Failed -> Refunded (terminal)\n+ append PaymentStateHistory
+
+                        Payment -->> Notifications : Publish PaymentFailedRefunded event
+                        activate Notifications
+                        par SMS failure notification
+                            Notifications -> Notifications : Dispatch SMS with clear refusal\nreason & hold release notice [FR-22, HC-3]
+                        else Push failure notification
+                            Notifications -> Notifications : Dispatch Push with clear refusal\nreason & hold release notice [FR-22, HC-3]
+                        end
+                        opt Notification delivery failure
+                            Notifications -> Notifications : Retry 3 times -> Undelivered\n(never reverts Refunded state)
+                        end
+                        deactivate Notifications
+
+                        Payment -> Payment : Save idempotency result
+                        Payment --> API : Payment Failed & Refunded (refusal reason)
+                        API --> Customer : 422 Unprocessable Entity\nPayment Failed - Hold Released (Refunded)
+
+                    else Live biller timeout after 10 seconds (HC-2, FR-13)
+
+                        Payment -> Payment : Transition SentToBiller -> Unknown\n+ append PaymentStateHistory
+                        note right of Payment
+                            Unknown means biller outcome is uncertain:
+                            - Funds STAY HELD (NO auto-refund).
+                            - Schedule status re-queries at 1, 5, and 15 min.
+                        end note
+
+                        Payment -> Payment : Schedule status retries (1, 5, 15 min)
+                        Payment -> Payment : Save idempotency result
+                        Payment --> API : Payment status Unknown
+                        API --> Customer : 202 Accepted\nPayment is still being processed (Unknown)
+
+                    end
+                end
+            end
+        end
+    end
+    deactivate Payment
+end
+deactivate API
+
+' =====================================================
+' 9. ASYNCHRONOUS BILLER FLOW - TOPUPNET (FR-14, HC-6, AM-11)
+' =====================================================
+
+== Asynchronous Biller Processing (TopUpNet) ==
+
+note over Customer, Biller
+    TopUpNet responds synchronously with "accepted" and sends the final
+    outcome ("success" or "failed") later via an authenticated webhook callback.
+    No extra 9th state is invented: payment stays in SentToBiller (AM-11).
+end note
+
+Customer -> API : POST /api/payments (TopUpNet + Idempotency-Key)
+activate API
+API -> Payment : InitiatePayment(payerAccountId, request, idempotencyKey)
+activate Payment
+
+Payment -> Catalog : ValidateBillerService(TopUpNet)
+activate Catalog
+Catalog --> Payment : Valid active service
+deactivate Catalog
+
+Payment -> Fees : CalculateFees(billAmount, TopUpNet)\n[1.5%, min 1.00 EGP or promo 0.00]
+activate Fees
+Fees --> Payment : serviceFee + totalAmount
+deactivate Fees
+
+Payment -> Payment : Create Payment (Status = Initiated)\n+ append PaymentStateHistory
+
+Payment -> Fraud : EvaluateFraudChain(payerAccountId, billAmount)
+activate Fraud
+Fraud --> Payment : Approved
+deactivate Fraud
+
+Payment -> Wallet : PlaceHold(payerAccountId, totalAmount, paymentId)
+activate Wallet
+Wallet -> Wallet : Append PaymentHold LedgerEntry + WalletHold
+Wallet -> ReconAudit : RecordAuditLog(PaymentHold) [FR-25]
+Wallet --> Payment : Hold created
+deactivate Wallet
+
+Payment -> Payment : Transition Initiated -> FundsHeld\n+ append PaymentStateHistory
+
+Payment -> Payment : Transition FundsHeld -> SentToBiller\n+ append PaymentStateHistory
+
+Payment -> Integration : ProcessPayment(paymentRef, TopUpNet, details)
+activate Integration
+Integration -> Biller : Submit async payment request (REST/JSON)
+activate Biller
+Biller --> Integration : HTTP 202 "accepted" + billerReference
+deactivate Biller
+Integration --> Payment : Async acknowledgement received
+deactivate Integration
+
+Payment -> Payment : Record externalAckReceived = true\n(Remains in SentToBiller - NO extra state)
+note right of Payment
+    Exact 8-state machine preserved (AM-11):
+    If callback does not arrive within the 10s
+    live timeout window, timer transitions
+    SentToBiller -> Unknown (funds stay held)
+    until the callback or nightly reconciliation arrives.
+end note
+
+Payment -> Payment : Save idempotency result
+Payment --> API : 202 Accepted (Status = SentToBiller)
+deactivate Payment
+API --> Customer : 202 Accepted\nPayment submitted to TopUpNet
+deactivate API
+
+... TopUpNet processes mobile top-up asynchronously ...
+
+Biller -> API : POST /api/callbacks/topupnet\n(billerRef, finalStatus, HMAC signature)
+activate API
+
+API -> Integration : ValidateSignatureAndParseCallback(payload) [NFR-8]
+activate Integration
+Integration -> Payment : HandleBillerCallback(paymentRef, finalStatus, reason)
+activate Payment
+
+Payment -> Payment : Correlate payment & inspect current state
+
+alt Duplicate callback - payment already Completed or Refunded (HC-6)
+    Payment -> ReconAudit : RecordAuditLog(DuplicateCallbackIgnored, who, when, why) [FR-25]
+    Payment --> Integration : Duplicate ignored (idempotent; zero balance change)
+
+else Valid first callback - "success" (from SentToBiller or Unknown)
+
+    Payment -> Payment : Transition SentToBiller/Unknown -> Completed\n+ append PaymentStateHistory
+
+    Payment -> Wallet : CaptureHold(paymentId)
+    activate Wallet
+    Wallet -> Wallet : Append PaymentCapture LedgerEntry\nMark WalletHold = Captured
+    Wallet -> ReconAudit : RecordAuditLog(PaymentCapture) [FR-25]
+    Wallet --> Payment : Hold captured
+    deactivate Wallet
+
+    Payment -> Fees : FinalizeFeeAndCommission(paymentId, serviceFee, agentAccountId)
+    activate Fees
+    Fees -> Wallet : Credit FeeIncome + 40% AgentCommission (if Agent)
+    activate Wallet
+    Wallet -> ReconAudit : RecordAuditLog(FeeAndCommission) [FR-25]
+    Wallet --> Fees : Committed
+    deactivate Wallet
+    Fees --> Payment : Finalized
+    deactivate Fees
+
+    Payment -->> Notifications : Publish PaymentCompleted event
+    activate Notifications
+    Notifications -> Notifications : Dispatch SMS & Push (3 retries -> Undelivered) [FR-22, FR-23]
+    deactivate Notifications
+
+    Payment --> Integration : Callback processed (Completed)
+
+else Valid first callback - "failed" (from SentToBiller or Unknown)
+
+    Payment -> Payment : Transition SentToBiller/Unknown -> Failed\n+ append PaymentStateHistory
+
+    Payment -> Wallet : ReleaseHold(paymentId, reason)
+    activate Wallet
+    Wallet -> Wallet : Append HoldRelease LedgerEntry\nMark WalletHold = Released
+    Wallet -> ReconAudit : RecordAuditLog(HoldRelease) [FR-25]
+    Wallet --> Payment : Hold released
+    deactivate Wallet
+
+    Payment -> Payment : Transition Failed -> Refunded (terminal)\n+ append PaymentStateHistory
+
+    Payment -->> Notifications : Publish PaymentFailedRefunded event
+    activate Notifications
+    Notifications -> Notifications : Dispatch failure SMS & Push with clear reason\n(3 retries -> Undelivered; never reverts Refunded) [FR-22, HC-3]
+    deactivate Notifications
+
+    Payment --> Integration : Callback processed (Failed -> Refunded)
+
+end
+
+deactivate Payment
+Integration --> API : Callback result
+deactivate Integration
+API --> Biller : 200 OK Callback acknowledged
+deactivate API
+
+' =====================================================
+' 10. UNKNOWN PAYMENT - RETRIES & NIGHTLY RECONCILIATION (FR-13, FR-26)
+' =====================================================
+
+== Unknown Payment - Status Re-Query Retries & Nightly Reconciliation ==
+
+loop Scheduled status checks at 1, 5, and 15 minutes (max 3 retries)
+    Payment -> Integration : QueryPaymentStatus(paymentRef, billerRef)
+    activate Integration
+    Integration -> Biller : Query payment status (read-only; never re-submit payment)
+    activate Biller
+    Biller --> Integration : StatusResponse (Confirmed | Failed | StillPending)
+    deactivate Biller
+    Integration --> Payment : StatusResult
+    deactivate Integration
+
+    alt Biller confirms success
+        Payment -> Payment : Transition Unknown -> Completed\n+ append PaymentStateHistory
+        Payment -> Wallet : CaptureHold(paymentId) + AuditLog
+        activate Wallet
+        Wallet --> Payment : Hold captured
+        deactivate Wallet
+        Payment -> Fees : FinalizeFeeAndCommission(paymentId) + AuditLog
+        activate Fees
+        Fees --> Payment : Finalized
+        deactivate Fees
+        Payment -->> Notifications : Publish PaymentCompleted (SMS + Push)
+        Payment -> Payment : Cancel remaining scheduled retries
+
+    else Biller confirms failure
+        Payment -> Payment : Transition Unknown -> Failed\n+ append PaymentStateHistory
+        Payment -> Wallet : ReleaseHold(paymentId, reason) + AuditLog
+        activate Wallet
+        Wallet --> Payment : Hold released (HoldRelease LedgerEntry)
+        deactivate Wallet
+        Payment -> Payment : Transition Failed -> Refunded (terminal)\n+ append PaymentStateHistory
+        Payment -->> Notifications : Publish PaymentFailedRefunded\n(SMS + Push with clear reason) [FR-22]
+        Payment -> Payment : Cancel remaining scheduled retries
+
+    else Still unresolved / unreachable
+        Payment -> Payment : Keep status = Unknown\nIncrement retryCount
+    end
+end
+
+opt Still Unknown after 3rd retry (15 minutes elapsed - FR-13, FR-26)
+    Payment -> ReconAudit : Flag payment for Nightly Reconciliation\n(remains Unknown; funds remain held; stop active polling)
+    activate ReconAudit
+    note over Payment, ReconAudit
+        Exact Section 2.6 / FR-13 / FR-26 rule:
+        After 3 status re-queries (1, 5, and 15 minutes), an unresolved
+        Unknown payment stops active retries, keeps funds held, and awaits
+        nightly reconciliation against the biller's daily settlement file:
+        - Found with matching amount -> Unknown -> Completed (capture hold, fee, commission).
+        - Confirmed absent -> Unknown -> Failed -> Refunded (release hold, notify payer).
+    end note
+    deactivate ReconAudit
+end
+
+' =====================================================
+' ARCHITECTURAL & FINANCIAL INVARIANTS
+' =====================================================
+
+note over Wallet
+    Ledger-Derived Balance Invariant (FR-5, ADR-001):
+    - Wallets do NOT store mutable balance columns.
+    - AvailableBalance and HeldBalance are derived
+      strictly from append-only LedgerEntries.
+    - All money uses C# decimal / SQL Server DECIMAL(18,2).
+    - Every money movement writes an immutable AuditLog (FR-25).
+end note
+
+note over Integration
+    Protocol Isolation (FR-15, NFR-4, HC-8):
+    - ElectroCo: REST/JSON (sync)
+    - AquaCo: SOAP/XML over HTTP (sync)
+    - TopUpNet: REST/JSON (async + webhook callback)
+    - NetCo: Daily batch CSV (optional / Could)
+end note
+
+legend bottom
+    |= Message style |= Meaning |
+    | -> | Synchronous call |
+    | --> | Synchronous return |
+    | -->> | Asynchronous domain/integration event |
+    | --x | Timeout / no response |
+    | alt / opt / par / loop | Combined fragments |
+endlegend
+
+@enduml

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PayLink.Modules.AccountsWallet.Domain/PayLink.Modules.AccountsWallet.Domain.csproj" />
+    <ProjectReference Include="../PayLink.Modules.AccountsWallet.Application/PayLink.Modules.AccountsWallet.Application.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Infrastructure/PayLink.BuildingBlocks.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,1056 @@
+@startuml
+title PayLink - Domain Class Diagram (Phase 1 Final)
+subtitle .NET 10 Modular Monolith | Clean Architecture | DDD | Exact Decimal & Ledger-Derived Balances
+
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam class {
+    BackgroundColor White
+    BorderColor #455A64
+    FontColor #263238
+}
+skinparam interface {
+    BackgroundColor #FFF8E1
+    BorderColor #B28704
+    FontColor #263238
+}
+skinparam enum {
+    BackgroundColor #F1F8E9
+    BorderColor #558B2F
+    FontColor #263238
+}
+
+' =========================================================
+' MODULE 1: ACCOUNTS AND WALLET
+' =========================================================
+
+package "Accounts and Wallet" {
+
+    class Account <<Aggregate Root>> {
+        +AccountId : Guid
+        +FullName : string
+        +Email : string
+        +PhoneNumber : string
+        +PasswordHash : string
+        +Role : AccountRole
+        +VerificationTier : VerificationTier
+        +Status : AccountStatus
+        +BlockedUntil : DateTime?
+        +BlockReason : string?
+        +CreatedAt : DateTime
+        +UpdatedAt : DateTime?
+        --
+        +Block(reason : string, until : DateTime?) : void
+        +Unblock(reason : string) : void
+        +IsCurrentlyBlocked(utcNow : DateTime) : bool
+        +UpgradeToVerified() : void
+        +Close() : void
+        +HasRole(role : AccountRole) : bool
+    }
+
+    enum AccountRole {
+        Customer
+        Agent
+        Administrator
+        SupportEmployee
+    }
+
+    enum AccountStatus {
+        Active
+        Blocked
+        Closed
+    }
+
+    enum VerificationTier {
+        Basic
+        Verified
+    }
+
+    class AgentProfile <<Entity>> {
+        +AccountId : Guid
+        +AgentCode : string
+        +BusinessName : string
+        +CommissionEligible : bool
+        +CreatedAt : DateTime
+    }
+
+    class Wallet <<Aggregate Root>> {
+        +WalletId : Guid
+        +AccountId : Guid
+        +CurrencyCode : string
+        +Status : WalletStatus
+        +RowVersion : byte[]
+        +CreatedAt : DateTime
+        +UpdatedAt : DateTime?
+        --
+        +GetAvailableBalance() : decimal
+        +GetHeldBalance() : decimal
+        +GetLedgerEntries() : IReadOnlyCollection<LedgerEntry>
+        +TopUp(amount : decimal, entryType : LedgerEntryType, reference : string) : LedgerEntry
+        +PlaceHold(paymentId : Guid, amount : decimal) : WalletHold
+        +CaptureHold(holdId : Guid) : LedgerEntry
+        +ReleaseHold(holdId : Guid) : LedgerEntry
+        +CreditCommission(paymentId : Guid, amount : decimal, reference : string) : LedgerEntry
+        +CreditRefundCompensation(refundRequestId : Guid, amount : decimal, reference : string) : LedgerEntry
+    }
+
+    enum WalletStatus {
+        Active
+        Frozen
+        Closed
+    }
+
+    class LedgerEntry <<Entity>> {
+        +LedgerEntryId : Guid
+        +WalletId : Guid
+        +PaymentId : Guid?
+        +WalletHoldId : Guid?
+        +RefundRequestId : Guid?
+        +EntryType : LedgerEntryType
+        +Direction : LedgerDirection
+        +Amount : decimal
+        +CurrencyCode : string
+        +Reference : string
+        +Description : string
+        +CreatedAt : DateTime
+        --
+        +IsCredit() : bool
+        +IsDebit() : bool
+    }
+
+    enum LedgerEntryType {
+        TopUpCard
+        TopUpAgentCash
+        PaymentHold
+        PaymentCapture
+        HoldRelease
+        FeeIncome
+        AgentCommission
+        RefundCompensation
+    }
+
+    enum LedgerDirection {
+        Credit
+        Debit
+    }
+
+    class WalletHold <<Entity>> {
+        +WalletHoldId : Guid
+        +WalletId : Guid
+        +PaymentId : Guid
+        +Amount : decimal
+        +CurrencyCode : string
+        +Status : WalletHoldStatus
+        +CreatedAt : DateTime
+        +ReleasedAt : DateTime?
+        +CapturedAt : DateTime?
+        --
+        +Capture(utcNow : DateTime) : void
+        +Release(utcNow : DateTime) : void
+        +IsActive() : bool
+    }
+
+    enum WalletHoldStatus {
+        Active
+        Captured
+        Released
+    }
+
+    Account "1" -- "0..1" AgentProfile : agent metadata
+    Account "1" -- "0..1" Wallet : owns
+    Account --> AccountRole : role
+    Account --> AccountStatus : status
+    Account --> VerificationTier : kyc tier
+    Wallet "1" *-- "0..*" LedgerEntry : append-only ledger
+    Wallet "1" *-- "0..*" WalletHold : manages holds
+    WalletHold "1" -- "0..*" LedgerEntry : hold movements
+}
+
+' =========================================================
+' MODULE 2: BILLER CATALOG
+' =========================================================
+
+package "Biller Catalog" {
+
+    class Biller <<Aggregate Root>> {
+        +BillerId : Guid
+        +BillerCode : string
+        +Name : string
+        +Category : BillerCategory
+        +IntegrationType : IntegrationType
+        +AdapterKey : string
+        +Status : BillerStatus
+        +CreatedAt : DateTime
+        +UpdatedAt : DateTime?
+        --
+        +Enable() : void
+        +Disable() : void
+        +UpdateMetadata(name : string, adapterKey : string) : void
+    }
+
+    enum BillerCategory {
+        Electricity
+        Water
+        MobileTopUp
+        Internet
+    }
+
+    enum BillerStatus {
+        Active
+        Disabled
+        Maintenance
+    }
+
+    enum IntegrationType {
+        RestJsonSync
+        SoapXmlSync
+        RestJsonAsyncCallback
+        BatchCsv
+    }
+
+    class BillerService <<Entity>> {
+        +BillerServiceId : Guid
+        +BillerId : Guid
+        +ServiceCode : string
+        +Name : string
+        +Description : string?
+        +MinimumAmount : decimal
+        +MaximumAmount : decimal
+        +SupportsInquiry : bool
+        +IsActive : bool
+        +CreatedAt : DateTime
+        --
+        +ValidateAmount(billAmount : decimal) : bool
+        +ValidateInputs(inputs : Dictionary<string, string>) : bool
+        +Enable() : void
+        +Disable() : void
+    }
+
+    class BillerRequiredField <<Entity>> {
+        +BillerRequiredFieldId : Guid
+        +BillerServiceId : Guid
+        +FieldCode : string
+        +DisplayName : string
+        +DataType : string
+        +IsRequired : bool
+        +ValidationRegex : string?
+        +DisplayOrder : int
+        --
+        +ValidateValue(value : string?) : bool
+    }
+
+    Biller "1" *-- "1..*" BillerService : provides
+    BillerService "1" *-- "1..*" BillerRequiredField : input schema
+}
+
+' =========================================================
+' MODULE 3: PAYMENT PROCESSING
+' =========================================================
+
+package "Payment Processing" {
+
+    class Payment <<Aggregate Root>> {
+        +PaymentId : Guid
+        +PayerAccountId : Guid
+        +AgentAccountId : Guid?
+        +WalletId : Guid
+        +BillerServiceId : Guid
+        +FeeRuleId : Guid?
+        +PromotionId : Guid?
+        +PaymentReference : string
+        +BillerTransactionReference : string?
+        +BillAmount : decimal
+        +ServiceFee : decimal
+        +DiscountAmount : decimal
+        +TotalAmount : decimal
+        +CurrencyCode : string
+        +State : PaymentState
+        -_currentState : IPaymentState
+        +ExternalAckReceived : bool
+        +RetryCount : int
+        +FailureReason : string?
+        +CreatedAt : DateTime
+        +UpdatedAt : DateTime?
+        +CompletedAt : DateTime?
+        --
+        +HoldFunds() : void
+        +Reject(reason : string) : void
+        +SendToBiller() : void
+        +RecordExternalAck() : void
+        +Complete(billerReference : string) : void
+        +Fail(reason : string) : void
+        +MarkUnknown(reason : string) : void
+        +IncrementRetryCount() : void
+        +Refund() : void
+        +CanTransitionTo(nextState : PaymentState) : bool
+        +TransitionTo(nextState : IPaymentState, reason : string, actorId : Guid?, actorType : string) : void
+    }
+
+    enum PaymentState {
+        Initiated
+        FundsHeld
+        Rejected
+        SentToBiller
+        Completed
+        Failed
+        Unknown
+        Refunded
+    }
+
+    interface IPaymentState <<State Pattern>> {
+        +State : PaymentState
+        +IsTerminal : bool
+        --
+        +HoldFunds(payment : Payment) : void
+        +Reject(payment : Payment, reason : string) : void
+        +SendToBiller(payment : Payment) : void
+        +Complete(payment : Payment, billerRef : string) : void
+        +Fail(payment : Payment, reason : string) : void
+        +MarkUnknown(payment : Payment, reason : string) : void
+        +Refund(payment : Payment) : void
+    }
+
+    class InitiatedState {
+        +HoldFunds(payment : Payment) : void
+        +Reject(payment : Payment, reason : string) : void
+    }
+
+    class FundsHeldState {
+        +SendToBiller(payment : Payment) : void
+    }
+
+    class SentToBillerState {
+        +Complete(payment : Payment, billerRef : string) : void
+        +Fail(payment : Payment, reason : string) : void
+        +MarkUnknown(payment : Payment, reason : string) : void
+    }
+
+    class UnknownState {
+        +Complete(payment : Payment, billerRef : string) : void
+        +Fail(payment : Payment, reason : string) : void
+    }
+
+    class FailedState {
+        +Refund(payment : Payment) : void
+    }
+
+    class CompletedState <<Terminal>>
+    class RejectedState <<Terminal>>
+    class RefundedState <<Terminal>>
+
+    class PaymentStateHistory <<Entity>> {
+        +HistoryId : Guid
+        +PaymentId : Guid
+        +PreviousState : PaymentState?
+        +NewState : PaymentState
+        +Reason : string
+        +ActorId : Guid?
+        +ActorType : string
+        +ChangedAt : DateTime
+    }
+
+    class IdempotencyRecord <<Entity>> {
+        +IdempotencyRecordId : Guid
+        +AccountId : Guid
+        +IdempotencyKey : string
+        +Operation : string
+        +RequestHash : string
+        +PaymentId : Guid?
+        +ResponseStatusCode : int?
+        +ResponseBody : string?
+        +CreatedAt : DateTime
+        +ExpiresAt : DateTime
+        --
+        +MatchesRequest(requestHash : string) : bool
+        +IsExpired(utcNow : DateTime) : bool
+    }
+
+    class RefundRequest <<Aggregate Root>> {
+        +RefundRequestId : Guid
+        +PaymentId : Guid
+        +RequestedByAccountId : Guid
+        +ReviewedByAccountId : Guid?
+        +Amount : decimal
+        +CurrencyCode : string
+        +Reason : string
+        +ReviewNote : string?
+        +Status : RefundRequestStatus
+        +CreatedAt : DateTime
+        +ProcessedAt : DateTime?
+        --
+        +Approve(reviewerId : Guid, reviewNote : string) : void
+        +Reject(reviewerId : Guid, reviewNote : string) : void
+    }
+
+    enum RefundRequestStatus {
+        Pending
+        Approved
+        Rejected
+    }
+
+    Payment "1" *-- "1" IPaymentState : delegates transitions
+    IPaymentState <|.. InitiatedState
+    IPaymentState <|.. FundsHeldState
+    IPaymentState <|.. SentToBillerState
+    IPaymentState <|.. UnknownState
+    IPaymentState <|.. FailedState
+    IPaymentState <|.. CompletedState
+    IPaymentState <|.. RejectedState
+    IPaymentState <|.. RefundedState
+
+    Payment "1" *-- "1..*" PaymentStateHistory : append-only transitions
+    Payment "0..1" -- "0..1" IdempotencyRecord : idempotent replay
+    Payment "1" -- "0..*" RefundRequest : post-completion dispute
+}
+
+' =========================================================
+' MODULE 4: BILLER INTEGRATION
+' =========================================================
+
+package "Biller Integration" {
+
+    interface IBillerAdapter <<Adapter Pattern>> {
+        +AdapterKey : string
+        --
+        +Inquire(request : BillerInquiry) : BillerInquiryResult
+        +Pay(request : BillerPaymentRequest) : BillerPaymentResult
+        +CheckStatus(paymentReference : string) : BillerPaymentResult
+    }
+
+    class ElectroCoAdapter {
+        +AdapterKey : string
+        +Inquire(request : BillerInquiry) : BillerInquiryResult
+        +Pay(request : BillerPaymentRequest) : BillerPaymentResult
+        +CheckStatus(paymentReference : string) : BillerPaymentResult
+    }
+
+    class AquaCoAdapter {
+        +AdapterKey : string
+        +Inquire(request : BillerInquiry) : BillerInquiryResult
+        +Pay(request : BillerPaymentRequest) : BillerPaymentResult
+        +CheckStatus(paymentReference : string) : BillerPaymentResult
+    }
+
+    class TopUpNetAdapter {
+        +AdapterKey : string
+        +Inquire(request : BillerInquiry) : BillerInquiryResult
+        +Pay(request : BillerPaymentRequest) : BillerPaymentResult
+        +CheckStatus(paymentReference : string) : BillerPaymentResult
+    }
+
+    class NetCoBatchAdapter <<Optional / Could>> {
+        +AdapterKey : string
+        +Inquire(request : BillerInquiry) : BillerInquiryResult
+        +Pay(request : BillerPaymentRequest) : BillerPaymentResult
+        +CheckStatus(paymentReference : string) : BillerPaymentResult
+    }
+
+    class BillerAdapterFactory <<Factory Pattern>> {
+        +CreateAdapter(biller : Biller) : IBillerAdapter
+    }
+
+    class BillerInquiry <<Value Object>> {
+        +ServiceCode : string
+        +CustomerInputs : Dictionary<string, string>
+    }
+
+    class BillerInquiryResult <<Value Object>> {
+        +IsValid : bool
+        +AmountDue : decimal
+        +Reference : string?
+        +ErrorCode : string?
+        +Message : string
+    }
+
+    class BillerPaymentRequest <<Value Object>> {
+        +PaymentReference : string
+        +ServiceCode : string
+        +BillAmount : decimal
+        +CustomerInputs : Dictionary<string, string>
+    }
+
+    class BillerPaymentResult <<Value Object>> {
+        +Status : BillerResultStatus
+        +BillerTransactionReference : string?
+        +ErrorCode : string?
+        +Message : string
+    }
+
+    enum BillerResultStatus {
+        Confirmed
+        Accepted
+        Refused
+        TimedOut
+        Unknown
+    }
+
+    interface IPaymentCommand <<Command Pattern>> {
+        +Execute() : CommandResult
+    }
+
+    class QueryBillerStatusCommand {
+        +PaymentId : Guid
+        +PaymentReference : string
+        +AttemptNumber : int
+        +ScheduledAt : DateTime
+        --
+        +Execute() : CommandResult
+    }
+
+    class ProcessBillerCallbackCommand {
+        +PaymentReference : string
+        +BillerStatus : string
+        +Signature : string
+        +ReceivedAt : DateTime
+        --
+        +Execute() : CommandResult
+    }
+
+    class CommandResult <<Value Object>> {
+        +Succeeded : bool
+        +Outcome : string
+        +ErrorMessage : string?
+    }
+
+    class RetryScheduler {
+        +RetryIntervalsMinutes : int[]
+        --
+        +ScheduleStatusQuery(command : QueryBillerStatusCommand) : void
+    }
+
+    IBillerAdapter <|.. ElectroCoAdapter
+    IBillerAdapter <|.. AquaCoAdapter
+    IBillerAdapter <|.. TopUpNetAdapter
+    IBillerAdapter <|.. NetCoBatchAdapter
+    BillerAdapterFactory ..> IBillerAdapter : creates
+    IBillerAdapter ..> BillerInquiry
+    IBillerAdapter ..> BillerInquiryResult
+    IBillerAdapter ..> BillerPaymentRequest
+    IBillerAdapter ..> BillerPaymentResult
+
+    IPaymentCommand <|.. QueryBillerStatusCommand
+    IPaymentCommand <|.. ProcessBillerCallbackCommand
+    IPaymentCommand ..> CommandResult
+    RetryScheduler ..> QueryBillerStatusCommand : schedules (1, 5, 15 min)
+    QueryBillerStatusCommand ..> IBillerAdapter : CheckStatus()
+}
+
+' =========================================================
+' MODULE 5: FEES AND COMMISSIONS
+' =========================================================
+
+package "Fees and Commissions" {
+
+    interface IFeeStrategy <<Strategy Pattern>> {
+        +Calculate(billAmount : decimal) : decimal
+    }
+
+    class FixedFeeStrategy {
+        -FixedAmount : decimal
+        --
+        +Calculate(billAmount : decimal) : decimal
+    }
+
+    class PercentageFeeStrategy {
+        -PercentageRate : decimal
+        -MinimumFee : decimal
+        --
+        +Calculate(billAmount : decimal) : decimal
+    }
+
+    class TieredFeeStrategy {
+        -Tiers : IReadOnlyCollection<FeeTier>
+        --
+        +Calculate(billAmount : decimal) : decimal
+    }
+
+    class FeeRule <<Aggregate Root>> {
+        +FeeRuleId : Guid
+        +BillerServiceId : Guid?
+        +Name : string
+        +FeeType : FeeType
+        +FixedAmount : decimal?
+        +PercentageRate : decimal?
+        +MinimumFee : decimal?
+        +MaximumFee : decimal?
+        +IsActive : bool
+        +EffectiveFrom : DateTime
+        +EffectiveTo : DateTime?
+        --
+        +ResolveStrategy() : IFeeStrategy
+    }
+
+    enum FeeType {
+        Fixed
+        Percentage
+        Tiered
+    }
+
+    class FeeTier <<Entity>> {
+        +FeeTierId : Guid
+        +FeeRuleId : Guid
+        +MinimumAmount : decimal
+        +MaximumAmount : decimal?
+        +FeeAmount : decimal
+        +PercentageRate : decimal?
+    }
+
+    class Promotion <<Entity>> {
+        +PromotionId : Guid
+        +BillerId : Guid
+        +PromotionCode : string
+        +Name : string
+        +FeeOverrideAmount : decimal
+        +StartsAt : DateTime
+        +EndsAt : DateTime
+        +IsActive : bool
+        --
+        +IsActiveAt(utcNow : DateTime) : bool
+        +ApplyOverride(standardFee : decimal) : decimal
+    }
+
+    class Commission <<Entity>> {
+        +CommissionId : Guid
+        +PaymentId : Guid
+        +AgentAccountId : Guid
+        +LedgerEntryId : Guid?
+        +CommissionRate : decimal
+        +Amount : decimal
+        +CurrencyCode : string
+        +Status : CommissionStatus
+        +CreatedAt : DateTime
+        +PaidAt : DateTime?
+        --
+        +MarkPaid(ledgerEntryId : Guid, utcNow : DateTime) : void
+        +Cancel() : void
+    }
+
+    enum CommissionStatus {
+        Pending
+        Paid
+        Cancelled
+    }
+
+    IFeeStrategy <|.. FixedFeeStrategy
+    IFeeStrategy <|.. PercentageFeeStrategy
+    IFeeStrategy <|.. TieredFeeStrategy
+    FeeRule ..> IFeeStrategy : resolves
+    FeeRule "1" *-- "0..*" FeeTier : tiered schedule
+    TieredFeeStrategy o-- "1..*" FeeTier : evaluates
+}
+
+' =========================================================
+' MODULE 6: FRAUD CHECKS
+' =========================================================
+
+package "Fraud Checks" {
+
+    interface IFraudRule <<Chain of Responsibility>> {
+        +SetNext(next : IFraudRule) : IFraudRule
+        +Evaluate(context : FraudContext, config : FraudConfiguration) : FraudEvaluationResult
+    }
+
+    class AccountBlockedRule {
+        -_next : IFraudRule?
+        --
+        +SetNext(next : IFraudRule) : IFraudRule
+        +Evaluate(context : FraudContext, config : FraudConfiguration) : FraudEvaluationResult
+    }
+
+    class SinglePaymentBoundsRule {
+        -_next : IFraudRule?
+        --
+        +SetNext(next : IFraudRule) : IFraudRule
+        +Evaluate(context : FraudContext, config : FraudConfiguration) : FraudEvaluationResult
+    }
+
+    class DailyLimitRule {
+        -_next : IFraudRule?
+        --
+        +SetNext(next : IFraudRule) : IFraudRule
+        +Evaluate(context : FraudContext, config : FraudConfiguration) : FraudEvaluationResult
+    }
+
+    class VelocityCheckRule {
+        -_next : IFraudRule?
+        --
+        +SetNext(next : IFraudRule) : IFraudRule
+        +Evaluate(context : FraudContext, config : FraudConfiguration) : FraudEvaluationResult
+    }
+
+    class FraudRuleChain {
+        -_headRule : IFraudRule
+        --
+        +Evaluate(context : FraudContext, config : FraudConfiguration) : FraudEvaluationResult
+    }
+
+    class FraudContext <<Value Object>> {
+        +AccountId : Guid
+        +PaymentId : Guid
+        +BillAmount : decimal
+        +CurrencyCode : string
+        +VerificationTier : VerificationTier
+        +IsAccountBlocked : bool
+        +BlockedUntil : DateTime?
+        +DailyLimit : decimal
+        +DailyBillAmountTotal : decimal
+        +PaymentsInLast60Seconds : int
+        +EvaluatedAtUtc : DateTime
+    }
+
+    class FraudConfiguration <<Aggregate Root>> {
+        +FraudConfigId : Guid
+        +BasicDailyLimit : decimal
+        +VerifiedDailyLimit : decimal
+        +SinglePaymentMin : decimal
+        +SinglePaymentMax : decimal
+        +VelocityThreshold : int
+        +VelocityWindowSeconds : int
+        +VelocityBlockMinutes : int
+        +UpdatedByAccountId : Guid?
+        +UpdatedAt : DateTime
+        --
+        +GetDailyLimit(tier : VerificationTier) : decimal
+        +Validate() : bool
+    }
+
+    class FraudEvaluationResult <<Value Object>> {
+        +Approved : bool
+        +FailedRuleCode : string?
+        +Reason : string?
+        +TriggerVelocityBlock : bool
+    }
+
+    IFraudRule <|.. AccountBlockedRule
+    IFraudRule <|.. SinglePaymentBoundsRule
+    IFraudRule <|.. DailyLimitRule
+    IFraudRule <|.. VelocityCheckRule
+    IFraudRule o-- "0..1" IFraudRule : next
+    FraudRuleChain o-- "1" IFraudRule : chain head
+    FraudRuleChain ..> FraudContext
+    FraudRuleChain ..> FraudConfiguration
+    FraudRuleChain ..> FraudEvaluationResult
+    IFraudRule ..> FraudContext
+    IFraudRule ..> FraudConfiguration
+    IFraudRule ..> FraudEvaluationResult
+}
+
+' =========================================================
+' MODULE 7: NOTIFICATIONS
+' =========================================================
+
+package "Notifications" {
+
+    interface IPaymentEventObserver <<Observer Pattern>> {
+        +OnPaymentCompleted(evt : PaymentDomainEvent) : void
+        +OnPaymentFailedRefunded(evt : PaymentDomainEvent) : void
+    }
+
+    class PaymentDomainEvent <<Value Object>> {
+        +EventId : Guid
+        +PaymentId : Guid
+        +AccountId : Guid
+        +PaymentReference : string
+        +EventType : string
+        +BillAmount : decimal
+        +ServiceFee : decimal
+        +TotalAmount : decimal
+        +Reason : string?
+        +OccurredAt : DateTime
+    }
+
+    class NotificationDispatcher {
+        +OnPaymentCompleted(evt : PaymentDomainEvent) : void
+        +OnPaymentFailedRefunded(evt : PaymentDomainEvent) : void
+        +DispatchAndRetry(notification : Notification) : void
+    }
+
+    class Notification <<Aggregate Root>> {
+        +NotificationId : Guid
+        +AccountId : Guid
+        +PaymentId : Guid?
+        +NotificationType : string
+        +Channel : NotificationChannel
+        +Subject : string
+        +Message : string
+        +Status : NotificationStatus
+        +RetryCount : int
+        +LastError : string?
+        +CreatedAt : DateTime
+        +DeliveredAt : DateTime?
+        --
+        +MarkDelivered(utcNow : DateTime) : void
+        +RecordFailure(error : string, maxRetries : int) : void
+        +CanRetry(maxRetries : int) : bool
+    }
+
+    class NotificationAttempt <<Entity>> {
+        +NotificationAttemptId : Guid
+        +NotificationId : Guid
+        +AttemptNumber : int
+        +Status : NotificationStatus
+        +ProviderReference : string?
+        +ErrorMessage : string?
+        +AttemptedAt : DateTime
+        +NextRetryAt : DateTime?
+    }
+
+    enum NotificationChannel {
+        SMS
+        Push
+        Email
+    }
+
+    enum NotificationStatus {
+        Pending
+        Delivered
+        Retrying
+        Undelivered
+    }
+
+    IPaymentEventObserver <|.. NotificationDispatcher
+    NotificationDispatcher ..> PaymentDomainEvent : consumes
+    NotificationDispatcher ..> Notification : creates & retries
+    Notification "1" *-- "0..*" NotificationAttempt : delivery attempts
+}
+
+' =========================================================
+' MODULE 8: RECONCILIATION AND AUDIT
+' =========================================================
+
+package "Reconciliation and Audit" {
+
+    class SettlementFile <<Entity>> {
+        +SettlementFileId : Guid
+        +BillerId : Guid
+        +FileName : string
+        +FileHash : string
+        +FileDate : DateOnly
+        +Status : ReconciliationStatus
+        +ImportedAt : DateTime
+        +ProcessedAt : DateTime?
+    }
+
+    class SettlementRecord <<Entity>> {
+        +SettlementRecordId : Guid
+        +SettlementFileId : Guid
+        +PaymentId : Guid?
+        +ExternalTransactionReference : string
+        +TransactionDate : DateTime
+        +Amount : decimal
+        +CurrencyCode : string
+        +RecordStatus : string
+        +MatchStatus : string
+        +DiscrepancyAmount : decimal
+    }
+
+    class ReconciliationReport <<Aggregate Root>> {
+        +ReconciliationReportId : Guid
+        +SettlementFileId : Guid
+        +BillerId : Guid
+        +ReportDate : DateOnly
+        +TotalRecords : int
+        +MatchedRecords : int
+        +UnmatchedRecords : int
+        +DiscrepancyRecords : int
+        +TotalSettlementAmount : decimal
+        +TotalDiscrepancyAmount : decimal
+        +Status : ReconciliationStatus
+        +GeneratedAt : DateTime
+        --
+        +AddDiscrepancy(discrepancy : ReconciliationDiscrepancy) : void
+        +Complete() : void
+    }
+
+    class ReconciliationDiscrepancy <<Entity>> {
+        +DiscrepancyId : Guid
+        +ReconciliationReportId : Guid
+        +PaymentId : Guid?
+        +ExternalReference : string
+        +DiscrepancyType : DiscrepancyType
+        +ExpectedAmount : decimal
+        +ActualAmount : decimal
+        +CurrencyCode : string
+        +Severity : DiscrepancySeverity
+        +Status : DiscrepancyStatus
+        +ResolutionNote : string?
+        +DetectedAt : DateTime
+        +ResolvedAt : DateTime?
+        --
+        +Resolve(resolutionNote : string, utcNow : DateTime) : void
+    }
+
+    enum ReconciliationStatus {
+        InProgress
+        Completed
+        Failed
+    }
+
+    enum DiscrepancyType {
+        BillerSettledPayLinkFailed
+        PayLinkCompletedMissingInBiller
+        AmountMismatch
+        StatusMismatch
+        DuplicateTransaction
+    }
+
+    enum DiscrepancySeverity {
+        Low
+        Medium
+        High
+        Critical
+    }
+
+    enum DiscrepancyStatus {
+        Open
+        UnderReview
+        Resolved
+        Ignored
+    }
+
+    class AuditLog <<Entity>> {
+        +AuditLogId : Guid
+        +ActorAccountId : Guid?
+        +ActorRole : string
+        +Action : string
+        +Reason : string
+        +EntityType : string
+        +EntityReference : string
+        +Amount : decimal?
+        +OldValues : string?
+        +NewValues : string?
+        +IpAddress : string?
+        +OccurredAt : DateTime
+    }
+
+    SettlementFile "1" *-- "0..*" SettlementRecord : contains rows
+    SettlementFile "1" -- "0..1" ReconciliationReport : summarized by
+    ReconciliationReport "1" *-- "0..*" ReconciliationDiscrepancy : flags
+}
+
+' =========================================================
+' CROSS-MODULE RELATIONSHIPS (PUBLIC CONTRACTS & EVENTS)
+' =========================================================
+
+Account "1" -- "0..*" Payment : payer initiates
+Account "0..1" -- "0..*" Payment : agent originates (FR-17)
+Account "1" -- "0..*" IdempotencyRecord : scopes keys
+Account "1" -- "0..*" RefundRequest : requests / reviews
+Account "1" -- "0..*" Commission : agent earns (40%)
+Account "1" -- "0..*" Notification : receives
+Account "0..1" -- "0..*" AuditLog : actor (Who)
+Account "0..1" -- "0..*" FraudConfiguration : admin updates
+
+Payment "1" --> "1" Wallet : funded from
+Payment "1" --> "1" BillerService : pays service
+Payment "1" -- "0..*" WalletHold : reserves funds
+Payment "1" -- "0..*" LedgerEntry : financial movements
+Payment "1" -- "0..1" Commission : generates on Completed
+Payment "1" -- "0..*" Notification : triggers async
+Payment "0..1" -- "0..*" SettlementRecord : matched to
+Payment "0..1" -- "0..*" ReconciliationDiscrepancy : flagged in
+
+RefundRequest "1" -- "0..*" LedgerEntry : compensating entries
+
+Biller "1" -- "0..*" Promotion : single-biller promo
+Biller "1" -- "0..*" SettlementFile : nightly file
+Biller "1" -- "0..*" ReconciliationReport : reconciled by
+BillerService "0..1" -- "0..*" FeeRule : pricing rule
+FeeRule "0..1" -- "0..*" Payment : snapshot applied
+Promotion "0..1" -- "0..*" Payment : override applied
+
+BillerAdapterFactory ..> Biller : selects adapter for
+Payment ..> IBillerAdapter : dispatches via adapter
+Payment ..> IFeeStrategy : computes fee
+Payment ..> Promotion : applies 0.00 EGP override
+Payment ..> FraudRuleChain : pre-payment checks
+Payment ..> IPaymentEventObserver : publishes domain events
+
+' =========================================================
+' DOMAIN INVARIANTS & DESIGN NOTES
+' =========================================================
+
+note right of Wallet
+    Ledger-Derived Balances (FR-5 / HC-4):
+    - ZERO mutable balance fields on Wallet.
+    - GetAvailableBalance() and GetHeldBalance()
+      are computed strictly from append-only
+      LedgerEntries (and active WalletHolds).
+    - RowVersion (SQL Server ROWVERSION) and
+      transactional locking serialize concurrent
+      holds so AvailableBalance never goes < 0.
+end note
+
+note right of LedgerEntry
+    Immutable Append-Only Ledger (ADR-001):
+    - Every money movement creates immutable
+      rows using exact C# decimal (SQL DECIMAL(18,2),
+      MidpointRounding.AwayFromZero).
+    - Never UPDATE or DELETE ledger entries;
+      corrections use RefundCompensation rows.
+    - All timestamps are UTC DateTime (DATETIME2);
+      daily cutoffs use Africa/Cairo business day.
+end note
+
+note right of Payment
+    Exact 8 States & 9 Legal Transitions (§2.5):
+    Initiated, FundsHeld, Rejected, SentToBiller,
+    Completed, Failed, Unknown, Refunded.
+    Terminal: Completed, Rejected, Refunded.
+    - IPaymentState (State Pattern) forbids all
+      illegal transitions and auto-refund from Unknown.
+    - TopUpNet sync "accepted" sets ExternalAckReceived
+      without adding a 9th state (AM-11).
+    - Post-completion refunds (FR-27) use RefundRequest
+      without mutating terminal Completed state.
+end note
+
+note right of IdempotencyRecord
+    Idempotency Contract (ADR-001 & AM-09):
+    - Unique key: UNIQUE(AccountId, IdempotencyKey).
+    - RequestHash stores SHA-256 payload digest.
+    - Identical replay returns original result (HC-1).
+    - Reused key with mismatched hash -> 409 Conflict.
+end note
+
+note right of PercentageFeeStrategy
+    Fixed Business Rules (§2.6, Runtime Config FR-24):
+    - Electricity/Water (FixedFeeStrategy): 2.50 EGP.
+    - Mobile Top-Up (PercentageFeeStrategy):
+      1.5% of BillAmount, MinimumFee = 1.00 EGP.
+    - Internet (TieredFeeStrategy):
+      <= 200.00 EGP -> 2.00 EGP; > 200.00 -> 4.00 EGP.
+    - Promotion: 0.00 EGP fee for ONE chosen BillerId
+      during StartsAt..EndsAt.
+    - Agent Commission: 40% of ServiceFee on Completed.
+end note
+
+note right of FraudRuleChain
+    Chain of Responsibility (FR-18, FR-19, FR-21, FR-24):
+    1. AccountBlockedRule (manual or 10-min velocity block)
+    2. SinglePaymentBoundsRule (5.00..10,000.00 EGP bill only)
+    3. DailyLimitRule (5,000 Basic / 30,000 Verified bill only)
+    4. VelocityCheckRule (>5 attempts in 60s -> 10-min block)
+    All thresholds loaded at runtime from FraudConfiguration.
+end note
+
+note right of Notification
+    Resilient Observer Delivery (FR-22, FR-23, HC-5):
+    - Consumes PaymentDomainEvent asynchronously.
+    - Status: Pending -> Delivered | Retrying -> Undelivered.
+    - Retried up to 3 times on gateway failure, then
+      marked Undelivered with LastError captured.
+    - Never blocks or rolls back payment completion.
+end note
+
+note bottom of AuditLog
+    Immutable Compliance Audit Trail (FR-25, NFR-5):
+    - Records Who (ActorAccountId + ActorRole / SYSTEM),
+      When (OccurredAt UTC), and Why (Action + Reason)
+      for 100% of money movements & Admin/Support actions.
+end note
+
+@enduml

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PayLink.Modules.BillerCatalog.Domain/PayLink.Modules.BillerCatalog.Domain.csproj" />
+    <ProjectReference Include="../PayLink.Modules.BillerCatalog.Application/PayLink.Modules.BillerCatalog.Application.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Infrastructure/PayLink.BuildingBlocks.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

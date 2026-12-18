@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PayLink.Modules.AccountsWallet.Domain/PayLink.Modules.AccountsWallet.Domain.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Application/PayLink.BuildingBlocks.Application.csproj" />
+  </ItemGroup>
+</Project>

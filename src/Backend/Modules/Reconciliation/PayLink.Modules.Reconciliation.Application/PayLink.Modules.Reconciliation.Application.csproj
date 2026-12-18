@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PayLink.Modules.Reconciliation.Domain/PayLink.Modules.Reconciliation.Domain.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Application/PayLink.BuildingBlocks.Application.csproj" />
+  </ItemGroup>
+</Project>

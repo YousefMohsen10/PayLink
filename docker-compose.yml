@@ -1,0 +1,165 @@
+services:
+    rabbitmq:
+        image: rabbitmq:4-management
+        environment:
+            RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-paylink}
+            RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-paylink}
+            RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-paylink}
+        ports:
+            - "${RABBITMQ_PORT:-5672}:5672"
+            - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+        volumes:
+            - rabbitmq_data:/var/lib/rabbitmq
+        healthcheck:
+            test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 20s
+        restart: unless-stopped
+
+    db:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        environment:
+            ACCEPT_EULA: "Y"
+            MSSQL_PID: Developer
+            MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+        ports:
+            - "${DB_PORT:-1433}:1433"
+        volumes:
+            - sqlserver_data:/var/opt/mssql
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "${MSSQL_SA_PASSWORD}" -Q "IF DB_ID(N''PayLink'') IS NULL CREATE DATABASE [PayLink]; SELECT 1" -b -o /dev/null',
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 15
+            start_period: 30s
+        restart: unless-stopped
+
+    backend:
+        build:
+            context: .
+            dockerfile: src/Backend/PayLink.Api/Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ASPNETCORE_HTTP_PORTS: 8080
+            Jwt__Issuer: ${JWT_ISSUER:-PayLink}
+            Jwt__Audience: ${JWT_AUDIENCE:-PayLink.Clients}
+            Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+            DevelopmentSeedPassword: ${DEVELOPMENT_SEED_PASSWORD:?Set DEVELOPMENT_SEED_PASSWORD in .env}
+            Notifications__ProviderEndpoint: http://smsgateway:5104/messages
+            RabbitMQ__Host: rabbitmq
+            RabbitMQ__ManagementUri: http://rabbitmq:15672
+            RabbitMQ__Port: 5672
+            RabbitMQ__UserName: ${RABBITMQ_USER:-paylink}
+            RabbitMQ__Password: ${RABBITMQ_PASSWORD:-paylink}
+            RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-paylink}
+            ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
+        depends_on:
+            db:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+        ports:
+            - "${BACKEND_PORT:-5080}:8080"
+        restart: unless-stopped
+
+    notifications-consumer:
+        build:
+            context: .
+            dockerfile: src/Backend/PayLink.Api/Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
+            PAYLINK_CONSUMER: Notifications
+        depends_on:
+            db:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+
+    reconciliation-consumer:
+        build:
+            context: .
+            dockerfile: src/Backend/PayLink.Api/Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
+            PAYLINK_CONSUMER: Reconciliation
+        depends_on:
+            db:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+
+    frontend:
+        build:
+            context: ./src/Frontend
+            dockerfile: Dockerfile
+        depends_on:
+            - backend
+        ports:
+            - "${FRONTEND_PORT:-3000}:80"
+        restart: unless-stopped
+
+    electroco:
+        build:
+            context: ./mock-billers/ElectroCo
+            dockerfile: Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ASPNETCORE_HTTP_PORTS: 5101
+            ELECTROCO_V2_HMAC_SECRET: ${ELECTROCO_V2_HMAC_SECRET:?Set ELECTROCO_V2_HMAC_SECRET in .env}
+        ports:
+            - "${ELECTROCO_PORT:-5101}:5101"
+        restart: unless-stopped
+
+    aquaco:
+        build:
+            context: ./mock-billers/AquaCo
+            dockerfile: Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ASPNETCORE_HTTP_PORTS: 5102
+            AQUACO_FAST_MODE: ${AQUACO_FAST_MODE:-false}
+            AQUACO_LATENCY_SECONDS: ${AQUACO_LATENCY_SECONDS:-3}
+        ports:
+            - "${AQUACO_PORT:-5102}:5102"
+        restart: unless-stopped
+
+    topupnet:
+        build:
+            context: ./mock-billers/TopUpNet
+            dockerfile: Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ASPNETCORE_HTTP_PORTS: 5103
+            TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:?Set TOPUPNET_CALLBACK_SECRET in .env}
+            TOPUPNET_PROCESSING_DELAY_SECONDS: ${TOPUPNET_PROCESSING_DELAY_SECONDS:-5}
+            TOPUPNET_CALLBACK_MAX_ATTEMPTS: ${TOPUPNET_CALLBACK_MAX_ATTEMPTS:-3}
+            TOPUPNET_CALLBACK_RETRY_DELAY_MS: ${TOPUPNET_CALLBACK_RETRY_DELAY_MS:-250}
+        ports:
+            - "${TOPUPNET_PORT:-5103}:5103"
+        restart: unless-stopped
+
+    smsgateway:
+        build:
+            context: ./mock-billers/SmsGateway
+            dockerfile: Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ASPNETCORE_HTTP_PORTS: 5104
+        ports:
+            - "${SMS_GATEWAY_PORT:-5104}:5104"
+        restart: unless-stopped
+
+volumes:
+    sqlserver_data:
+    rabbitmq_data:
