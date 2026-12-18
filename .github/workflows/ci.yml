@@ -90,7 +90,7 @@ jobs:
         run: cp .env.example .env
       - name: Start the full stack
         run: docker compose --project-name paylink --env-file .env up --build -d --remove-orphans
-      - name: Verify all services and live dependency health
+      - name: Verify Compose services and live dependency health
         run: |
           set -euo pipefail
           for attempt in $(seq 1 60); do
@@ -100,6 +100,19 @@ jobs:
             sleep 5
           done
           python3 -c "import json; data=json.load(open('/tmp/paylink-health.json')); assert data.get('status') == 'Healthy', data"
+          running="$(docker compose --project-name paylink --env-file .env ps --services --status running)"
+          for service in db backend frontend rabbitmq electroco aquaco topupnet smsgateway; do
+            printf '%s\n' "$running" | grep -Fx "$service" >/dev/null || {
+              echo "Service is not running: $service"
+              docker compose --project-name paylink --env-file .env ps
+              exit 1
+            }
+          done
+          echo "All eight Compose services are running and API dependency health is Healthy."
+
+      - name: Verify OpenAPI contract and authentication smoke test
+        run: |
+          set -euo pipefail
           curl --fail --silent http://localhost:5080/openapi/v1.json -o /tmp/paylink-openapi.json
           python3 - <<'PY'
           import json
@@ -123,14 +136,6 @@ jobs:
           PY
           response="$(curl --fail --silent --show-error -H "Content-Type: application/json" -d '{"email":"admin@paylink.local","password":"PayLink-LocalOnly-2026!"}' http://localhost:5080/api/auth/login)"
           python3 -c "import json,sys; data=json.loads(sys.argv[1]); assert data.get('accessToken'), data" "$response"
-          running="$(docker compose --project-name paylink --env-file .env ps --services --status running)"
-          for service in db backend frontend rabbitmq electroco aquaco topupnet smsgateway; do
-            printf '%s\n' "$running" | grep -Fx "$service" >/dev/null || {
-              echo "Service is not running: $service"
-              docker compose --project-name paylink --env-file .env ps
-              exit 1
-            }
-          done
       - name: Exercise deployment and rollback scripts
         run: |
           pwsh -NoLogo -NoProfile -File deploy/deploy-local.ps1 -ProjectName paylink -HealthTimeoutSeconds 180
