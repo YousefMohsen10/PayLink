@@ -97,7 +97,7 @@ The following snapshot summarizes the verified work across the current Youssef f
 - `deploy/` contains local deployment and rollback scripts that snapshot application images and verify `/api/health`; end-to-end execution remains pending.
 - CI covers .NET build/tests, frontend lint/build, mock-biller integration tests, Compose validation, and Docker image builds. Coverage gates and full-stack deployment verification remain.
 - `feature/mock-billers` has runnable ElectroCo, AquaCo, TopUpNet, and SMS mock services with contract integration tests.
-- API host module registration, JWT/RBAC, RFC-7807 handling, OpenAPI coverage, and 20 working endpoints remain blocked until the module implementations on teammate branches are integrated.
+- The API host now exposes an OpenAPI document and Problem Details exception handling. Module registration, JWT/RBAC, and 20 working endpoints remain blocked until the module implementations on teammate branches are integrated.
 
 ### Module Snapshot
 
