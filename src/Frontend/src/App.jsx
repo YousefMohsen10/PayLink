@@ -8,6 +8,7 @@ const sections = [
     description: 'Check the API and inspect the main PayLink service areas.',
     actions: [
       { id: 'health', title: 'API health', method: 'GET', path: '/api/health', description: 'Check whether the API host is responding.' },
+      { id: 'root', title: 'API root', method: 'GET', path: '/', description: 'Check the API root status response.' },
       { id: 'billers', title: 'Active billers', method: 'GET', path: '/api/billers/', description: 'Load the active biller catalog.' },
       { id: 'wallet', title: 'My wallet', method: 'GET', path: '/api/wallets/me', description: 'Load the signed-in customer wallet summary.' },
     ],
@@ -15,10 +16,11 @@ const sections = [
   {
     id: 'auth',
     label: 'Authentication',
-    description: 'Register a customer or sign in, then paste the returned JWT into the access-token field.',
+    description: 'Register or sign in. A successful login automatically applies the returned JWT to protected requests.',
     actions: [
       { id: 'register', title: 'Register account', method: 'POST', path: '/api/auth/register', body: '{\n  "fullName": "Demo Customer",\n  "email": "customer@example.com",\n  "phoneNumber": "01000000000",\n  "password": "ChangeThis123!",\n  "role": "Customer"\n}', description: 'Create a customer account using the RegisterAccountCommand contract.' },
       { id: 'login', title: 'Login', method: 'POST', path: '/api/auth/login', body: '{\n  "email": "customer@example.com",\n  "password": "ChangeThis123!"\n}', description: 'Sign in. The returned access token is applied automatically to protected requests.' },
+      { id: 'verify-account', title: 'Verify account', method: 'PATCH', path: '/api/admin/accounts/REPLACE_WITH_ACCOUNT_ID/verify', description: 'Verify an account (Admin role required).' },
     ],
   },
   {
@@ -29,6 +31,7 @@ const sections = [
       { id: 'wallet-summary', title: 'Wallet summary', method: 'GET', path: '/api/wallets/me', description: 'Read the current wallet summary.' },
       { id: 'wallet-ledger', title: 'Ledger history', method: 'GET', path: '/api/wallets/me/transactions?page=1&pageSize=20', description: 'Read a page of immutable wallet ledger entries.' },
       { id: 'card-topup', title: 'Card top-up', method: 'POST', path: '/api/wallets/top-up/card', body: '{\n  "amount": 100,\n  "idempotencyKey": ""\n}', idempotency: true, description: 'Submit a card top-up with an Idempotency-Key header.' },
+      { id: 'agent-topup', title: 'Agent cash top-up', method: 'POST', path: '/api/agent/wallets/REPLACE_WITH_WALLET_ID/top-up', body: "{\n  \"amount\": 100,\n  \"idempotencyKey\": \"\",\n  \"receiptReference\": \"CASH-RECEIPT-001\"\n}", idempotency: true, description: 'Credit a customer wallet with an agent cash receipt (Agent role required).' },
     ],
   },
   {
@@ -69,6 +72,7 @@ const sections = [
     actions: [
       { id: 'reconciliation-reports', title: 'Reconciliation reports', method: 'GET', path: '/api/reconciliation/reports/2026-12-18', description: 'Replace the date with the business date (YYYY-MM-DD).' },
       { id: 'daily-totals', title: 'Daily totals', method: 'GET', path: '/api/reports/daily-totals/2026-12-18', description: 'Optional billerCode query parameter can narrow the report.' },
+      { id: 'audit-logs', title: 'Audit logs', method: 'GET', path: '/api/audit-logs?page=1&pageSize=50', description: 'Read audit records (Admin or Support role required).' },
     ],
   },
   {
@@ -77,10 +81,20 @@ const sections = [
     description: 'Inspect biller, fee, and fraud administration settings.',
     actions: [
       { id: 'admin-billers', title: 'Biller administration', method: 'GET', path: '/api/admin/billers/', description: 'List configured billers (Admin role required).' },
+      { id: 'create-biller', title: 'Create biller', method: 'POST', path: '/api/admin/billers/', body: "{\n  \"billerCode\": \"NEWBILLER\",\n  \"name\": \"New Biller\",\n  \"category\": \"Electricity\",\n  \"protocol\": \"RestJson\",\n  \"integrationType\": \"Rest\",\n  \"adapterKey\": \"newbiller\"\n}", description: 'Create a biller using CreateBillerCommand.' },
+      { id: 'update-biller', title: 'Update biller', method: 'PUT', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID', body: "{\n  \"name\": \"Updated Biller\",\n  \"category\": \"Electricity\",\n  \"protocol\": \"RestJson\",\n  \"integrationType\": \"Rest\",\n  \"adapterKey\": \"newbiller\"\n}", description: 'Update biller configuration using UpdateBillerCommand.' },
+      { id: 'enable-biller', title: 'Enable biller', method: 'PATCH', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID/enable', description: 'Enable a configured biller.' },
+      { id: 'disable-biller', title: 'Disable biller', method: 'PATCH', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID/disable', description: 'Disable a configured biller.' },
+      { id: 'delete-biller', title: 'Delete biller', method: 'DELETE', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID', description: 'Delete a biller (Admin role required).' },
+      { id: 'create-biller-service', title: 'Create biller service', method: 'POST', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID/services', body: "{\n  \"serviceCode\": \"ELECTRICITY\",\n  \"name\": \"Electricity\",\n  \"description\": \"Electricity bill payment\",\n  \"minimumAmount\": 1,\n  \"maximumAmount\": 100000,\n  \"supportsInquiry\": true,\n  \"requiredFields\": [\n    {\n      \"fieldName\": \"accountNumber\",\n      \"displayName\": \"Account Number\",\n      \"dataType\": \"String\",\n      \"isRequired\": true,\n      \"validationRegex\": \"^[0-9]{6,20}$\",\n      \"displayOrder\": 1\n    }\n  ]\n}", description: 'Create a biller service and its required input fields.' },
+      { id: 'update-biller-service', title: 'Update biller service', method: 'PUT', path: '/api/admin/billers/services/REPLACE_WITH_SERVICE_ID', body: "{\n  \"name\": \"Electricity\",\n  \"description\": \"Electricity bill payment\",\n  \"minimumAmount\": 1,\n  \"maximumAmount\": 100000,\n  \"supportsInquiry\": true\n}", description: 'Update service details using UpdateBillerServiceCommand.' },
+      { id: 'enable-biller-service', title: 'Enable biller service', method: 'PATCH', path: '/api/admin/billers/services/REPLACE_WITH_SERVICE_ID/enable', description: 'Enable a configured biller service.' },
+      { id: 'disable-biller-service', title: 'Disable biller service', method: 'PATCH', path: '/api/admin/billers/services/REPLACE_WITH_SERVICE_ID/disable', description: 'Disable a configured biller service.' },
+      { id: 'delete-biller-service', title: 'Delete biller service', method: 'DELETE', path: '/api/admin/billers/services/REPLACE_WITH_SERVICE_ID', description: 'Delete a biller service (Admin role required).' },
       { id: 'fee-config', title: 'Fee configuration', method: 'GET', path: '/api/admin/config/fees/', description: 'Read current fee settings.' },
-      { id: 'update-fees', title: 'Update fee configuration', method: 'PUT', path: '/api/admin/config/fees/', body: '{\n  "electricityFixedFee": 2.5,\n  "waterFixedFee": 2.5\n}', description: 'Edit the JSON to match the current UpdateFeeConfigRequest contract.' },
+      { id: 'update-fees', title: 'Update fee configuration', method: 'PUT', path: '/api/admin/config/fees/', body: "{\n  \"rules\": [\n    {\n      \"billerCode\": \"ELECTROCO\",\n      \"name\": \"Electricity fixed fee\",\n      \"feeType\": \"Fixed\",\n      \"fixedAmount\": 2.5\n    }\n  ],\n  \"promotion\": null,\n  \"agentCommissionRate\": 0.05,\n  \"reason\": \"Update demo fee configuration\"\n}", description: 'Update fees using UpdateFeeConfigRequest (Admin role required).' },
       { id: 'fraud-config', title: 'Fraud limits', method: 'GET', path: '/api/admin/config/fraud-limits/', description: 'Read current fraud limits.' },
-      { id: 'update-fraud', title: 'Update fraud limits', method: 'PUT', path: '/api/admin/config/fraud-limits/', body: '{\n  "singlePaymentLimit": 10000,\n  "dailyLimit": 50000\n}', description: 'Edit the JSON to match the current UpdateFraudLimitsRequest contract.' },
+      { id: 'update-fraud', title: 'Update fraud limits', method: 'PUT', path: '/api/admin/config/fraud-limits/', body: "{\n  \"basicDailyLimit\": 5000,\n  \"verifiedDailyLimit\": 50000,\n  \"minSinglePayment\": 1,\n  \"maxSinglePayment\": 10000,\n  \"velocityMaxAttempts\": 5,\n  \"velocityWindowSeconds\": 60,\n  \"velocityBlockMinutes\": 15,\n  \"reason\": \"Update demo fraud limits\"\n}", description: 'Update fraud limits using UpdateFraudLimitsRequest (Admin role required).' },
     ],
   },
 ]
@@ -175,7 +189,7 @@ export default function App() {
     if (action.method !== 'GET' && action.method !== 'DELETE' && values.body.trim()) {
       try {
         const parsedBody = JSON.parse(values.body)
-        if (action.id === 'card-topup') parsedBody.idempotencyKey = generatedIdempotencyKey
+if (action.id === 'card-topup' || action.id === 'agent-topup') parsedBody.idempotencyKey = generatedIdempotencyKey
         requestBody = JSON.stringify(parsedBody)
       } catch {
         setRequestError('The request body is not valid JSON.')
