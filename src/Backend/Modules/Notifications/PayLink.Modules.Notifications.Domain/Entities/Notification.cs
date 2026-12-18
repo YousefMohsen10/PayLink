@@ -15,7 +15,8 @@ public sealed class Notification
         NotificationChannel channel,
         string subject,
         string message,
-        DateTimeOffset createdAtUtc)
+        DateTimeOffset createdAtUtc,
+        Guid? integrationEventId = null)
     {
         NotificationId = Guid.NewGuid();
         AccountId = accountId;
@@ -25,11 +26,13 @@ public sealed class Notification
         Subject = subject;
         Message = message;
         CreatedAtUtc = createdAtUtc;
+        IntegrationEventId = integrationEventId;
     }
 
     public Guid NotificationId { get; private set; }
     public Guid AccountId { get; private set; }
     public Guid? PaymentId { get; private set; }
+    public Guid? IntegrationEventId { get; private set; }
     public string NotificationType { get; private set; } = string.Empty;
     public NotificationChannel Channel { get; private set; }
     public string Subject { get; private set; } = string.Empty;

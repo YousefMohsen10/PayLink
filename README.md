@@ -1,13 +1,13 @@
 # PayLink
 
-PayLink is a university team project for utility bill payments and digital wallets. The Phase 2 repository includes a React demo client, an ASP.NET Core API host, SQL Server, controllable mock billers, and RabbitMQ infrastructure.
+PayLink is a university team project implementing a .NET modular monolith with SQL Server and RabbitMQ workers for asynchronous Notifications and Reconciliation processing.
 
 ## Technology stack
 
 - React 19 and Vite, served by Nginx
 - ASP.NET Core Web API on .NET 10
-- Microsoft SQL Server 2022
-- RabbitMQ with the management plugin
+- Microsoft SQL Server 2022 Developer container
+- RabbitMQ 4 with Management UI for Notifications and Reconciliation consumers
 - Docker Compose and GitHub Actions
 - Mock providers: ElectroCo, AquaCo, TopUpNet, and SmsGateway
 
@@ -17,33 +17,25 @@ Install Git and Docker Desktop with Linux containers enabled. Allow Docker enoug
 
 ## Clean-clone startup
 
-Run these two commands from the repository root:
+From the repository root, copy `.env.example` to `.env`, then run:
 
-```powershell
-Copy-Item .env.example .env
+```bash
 docker compose up --build
 ```
 
-The local services are exposed at:
+On PowerShell, copy the file with `Copy-Item .env.example .env`. Visit the frontend at **http://localhost:3000**. The API endpoint is **http://localhost:5080/api/health**. SQL Server listens on **localhost:1433** (database name `PayLink`, login `sa`); RabbitMQ Management is at **http://localhost:15672** (example login `paylink` / `paylink`). The API publishes payment outcome events; `notifications-consumer` and `reconciliation-consumer` process their durable queues separately.
 
-| Service | URL |
-|---|---|
-| React frontend | http://localhost:3000 |
-| PayLink API health | http://localhost:5080/api/health |
-| OpenAPI document | http://localhost:5080/openapi/v1.json |
-| SQL Server | localhost:1433 |
-| RabbitMQ AMQP | localhost:5672 |
-| RabbitMQ Management UI | http://localhost:15672 |
-| ElectroCo | http://localhost:5101 |
-| AquaCo | http://localhost:5102 |
-| TopUpNet | http://localhost:5103 |
-| SMS Gateway | http://localhost:5104 |
+To stop services, press Ctrl+C and run `docker compose down`. Data stays in the `sqlserver_data` and `rabbitmq_data` named volumes. To delete containers and both volumes, run `docker compose down --volumes` (this permanently deletes local database and broker data).
 
 RabbitMQ's local development credentials and all other sample values are in `.env.example`. Replace them before using a shared environment. Never commit `.env`.
 
-Development startup applies the available database migrations and seeds demo accounts and biller catalog data. The seeded administrator is `admin@paylink.local`; use the value of `DEVELOPMENT_SEED_PASSWORD` from `.env` to sign in. The provider gateway intentionally fails closed with `BILLER_ADAPTER_NOT_CONFIGURED` until the provider-specific adapter is integrated.
-
-To stop the stack, press Ctrl+C or run `docker compose down`. Data remains in the named SQL Server and RabbitMQ volumes. To remove all local data as well, run `docker compose down --volumes`.
+```bash
+docker compose ps
+docker compose logs -f
+docker compose logs -f backend
+docker compose logs -f notifications-consumer reconciliation-consumer
+docker compose down
+```
 
 ## Local checks
 

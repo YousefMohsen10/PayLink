@@ -19,6 +19,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuditLogger>(serviceProvider => serviceProvider.GetRequiredService<AuditLogService>());
         services.AddSingleton<ISettlementFileParser, SettlementFileParser>();
         services.AddScoped<ReconciliationService>();
+        services.AddScoped<ISettlementProcessor, ReconciliationSettlementProcessor>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         return services;
     }

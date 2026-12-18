@@ -295,16 +295,18 @@ Dispatcher --> SmsPush : SMS / Push / Email API
 ' PHASE 2 - EVENT-DRIVEN EVOLUTION (ADR-003)
 ' =========================================================
 
-package "Phase 2 - Event-Driven Evolution (Not Deployed in Phase 1)" as Phase2 #FFF8E1 {
+package "Phase 2 - Event-Driven Evolution (RabbitMQ Compose Workers)" as Phase2 #FFF8E1 {
     queue "Message Broker\n(RabbitMQ / Kafka / ASB)" as Broker
     component "Notification\nEvent Consumer" as NotificationConsumer
     component "Reconciliation\nEvent Consumer" as ReconciliationConsumer
+    database "Reconciliation Payment\nOutcome Projection" as OutcomeProjection
 
-    Broker ..> NotificationConsumer : PaymentCompleted /\nPaymentFailedRefunded
-    Broker ..> ReconciliationConsumer : PaymentCompleted /\nPaymentFailedRefunded
+    Broker ..> NotificationConsumer : PaymentNotificationEvent
+    Broker ..> ReconciliationConsumer : PaymentNotificationEvent
+    ReconciliationConsumer ..> OutcomeProjection : idempotent insert by EventId
 }
 
-PayApp ..> Broker : publishes integration events\n[Phase 2]
+PayApp ..> Broker : publishes PaymentNotificationEvent\n[Phase 2]
 
 NotificationConsumer ..> INotificationSender : invokes public contract
 ReconciliationConsumer ..> ISettlementProcessor : invokes public contract
