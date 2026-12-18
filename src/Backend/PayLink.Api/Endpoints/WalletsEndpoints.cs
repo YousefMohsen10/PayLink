@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using PayLink.Modules.AccountsWallet.Application.DTOs;
 using PayLink.Modules.AccountsWallet.Application.Services;
 using PayLink.Modules.AccountsWallet.Domain.Exceptions;
@@ -89,7 +90,8 @@ public static class WalletsEndpoints
         HttpContext httpContext,
         CardTopUpCommand command,
         WalletQueryAndTopUpService walletService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         var accountId = AuthEndpoints.ResolveAccountId(httpContext.User);
         if (accountId == Guid.Empty)
@@ -102,9 +104,8 @@ public static class WalletsEndpoints
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        var headerKey = httpContext.Request.Headers[IdempotencyKeyHeader].ToString();
-        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(headerKey)
-            ? command with { IdempotencyKey = headerKey }
+        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(idempotencyKey)
+            ? command with { IdempotencyKey = idempotencyKey }
             : command;
 
         try
@@ -123,7 +124,8 @@ public static class WalletsEndpoints
         HttpContext httpContext,
         AgentCashTopUpCommand command,
         WalletQueryAndTopUpService walletService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         var agentId = AuthEndpoints.ResolveAccountId(httpContext.User);
         if (agentId == Guid.Empty)
@@ -136,9 +138,8 @@ public static class WalletsEndpoints
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        var headerKey = httpContext.Request.Headers[IdempotencyKeyHeader].ToString();
-        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(headerKey)
-            ? command with { IdempotencyKey = headerKey }
+        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(idempotencyKey)
+            ? command with { IdempotencyKey = idempotencyKey }
             : command;
 
         try
