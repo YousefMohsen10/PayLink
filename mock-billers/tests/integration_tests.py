@@ -326,6 +326,28 @@ class MockBillerIntegrationTests(unittest.TestCase):
             self.assertTrue(all(item[2] for item in callback_events))
         request("POST", base + "/_admin/fault", {"duplicateSuccessCallbacks": False, "callbackOutcome": "success"})
 
+    def test_smsgateway_accepts_notifications_module_contract(self):
+        base = SERVICES["SmsGateway"][1]
+        notification_id = "2a7c2d7e-73ac-4f30-8a65-25fbce2d7b20"
+        account_id = "d7e14e3f-6b12-4db7-9d55-9dca52e90f44"
+        status, response = request("POST", base + "/messages", {
+            "notificationId": notification_id,
+            "accountId": account_id,
+            "paymentId": "2f9d6c1c-cc6b-4ad8-a9f7-b0bba2c39e12",
+            "channel": "Sms",
+            "subject": "Payment completed",
+            "message": "Your payment was completed."
+        })
+        self.assertEqual(status, 202)
+        message_id = json.loads(response)["messageId"]
+        status, body = request("GET", base + "/_admin/messages/" + message_id)
+        self.assertEqual(status, 200)
+        recorded = json.loads(body)
+        self.assertEqual(recorded["recipient"], account_id)
+        self.assertEqual(recorded["channel"], "sms")
+        self.assertEqual(recorded["correlationId"], notification_id)
+        self.assertEqual(recorded["subject"], "Payment completed")
+
     def test_smsgateway_503_does_not_record_message(self):
         base = SERVICES["SmsGateway"][1]
         status, body = request("GET", base + "/_admin/messages")
