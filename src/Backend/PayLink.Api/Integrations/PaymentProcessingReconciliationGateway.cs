@@ -51,7 +51,8 @@ public sealed class PaymentProcessingReconciliationGateway(
                 PaymentState.Refunded => ReconciledPaymentStatus.Refunded,
                 PaymentState.Rejected => ReconciledPaymentStatus.Rejected,
                 _ => ReconciledPaymentStatus.Other
-            }) { RetryCount = payment.RetryCount };
+            })
+    { RetryCount = payment.RetryCount };
 
     public Task ResolveUnknownAsCompletedAsync(string paymentReference, CancellationToken cancellationToken = default)
         => ResolveUnknownAsync(paymentReference, BillerPaymentStatus.Completed, "Settlement file confirms biller settlement.", cancellationToken);

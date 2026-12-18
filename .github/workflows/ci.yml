@@ -16,9 +16,55 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore PayLink.sln
-      - run: dotnet build PayLink.sln --configuration Release --no-restore
-      - run: dotnet test PayLink.sln --configuration Release --no-build --logger "console;verbosity=normal"
+
+      - name: Restore dependencies
+        run: dotnet restore PayLink.sln
+
+      - name: Verify formatting
+        run: dotnet format PayLink.sln --verify-no-changes --no-restore --verbosity minimal
+
+      - name: Build solution
+        run: dotnet build PayLink.sln --configuration Release --no-restore
+
+      - name: Run tests with coverage
+        run: >
+          dotnet test PayLink.sln
+          --configuration Release
+          --no-build
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          --logger "console;verbosity=normal"
+
+      - name: Generate readable coverage report
+        if: success()
+        run: |
+          dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.*
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          reportgenerator \
+            -reports:"TestResults/**/coverage.cobertura.xml" \
+            -targetdir:"coverage-report" \
+            -reporttypes:"Html;MarkdownSummaryGithub" \
+            -assemblyfilters:"+PayLink*"
+
+      - name: Enforce 70% domain line coverage gate
+        if: success()
+        run: |
+          python3 -m unittest scripts/ci/test_check_domain_coverage.py -v
+          python3 scripts/ci/check_domain_coverage.py \
+            --results-dir TestResults \
+            --threshold 70 \
+            --markdown-out coverage-report/domain-coverage.md
+          if [ -f coverage-report/domain-coverage.md ]; then
+            cat coverage-report/domain-coverage.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-report/
+          if-no-files-found: ignore
 
   frontend:
     name: Frontend
@@ -31,6 +77,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: src/Frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run build
@@ -54,7 +102,7 @@ jobs:
           tags: paylink-api:ci
       - uses: docker/build-push-action@v6
         with:
-          context: src/Frontend
+          context: ./src/Frontend
           file: src/Frontend/Dockerfile
           push: false
           tags: paylink-frontend:ci

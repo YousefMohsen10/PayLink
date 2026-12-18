@@ -17,7 +17,9 @@ using PayLink.Modules.BillerCatalog.Infrastructure.Persistence;
 using PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Seed;
 using PayLink.Modules.BillerIntegration.Infrastructure.Persistence;
 using PayLink.Modules.FeesCommissions.Infrastructure.Persistence;
+using PayLink.Modules.FeesCommissions.Infrastructure.Persistence.Seed;
 using PayLink.Modules.FraudChecks.Infrastructure.Persistence;
+using PayLink.Modules.FraudChecks.Infrastructure.Persistence.Seed;
 using PayLink.Modules.Notifications.Infrastructure.Persistence;
 using PayLink.Modules.PaymentProcessing.Infrastructure.Persistence;
 using PayLink.Modules.Reconciliation.Application.Contracts;
@@ -96,12 +98,18 @@ if (app.Environment.IsDevelopment())
     var accountsWalletDb = services.GetRequiredService<AccountsWalletDbContext>();
     var billerCatalogDb = services.GetRequiredService<BillerCatalogDbContext>();
     var billerIntegrationDb = services.GetRequiredService<BillerIntegrationDbContext>();
+    var feesCommissionsDb = services.GetRequiredService<FeesCommissionsDbContext>();
+    var fraudChecksDb = services.GetRequiredService<FraudChecksDbContext>();
+    var paymentProcessingDb = services.GetRequiredService<PaymentProcessingDbContext>();
     var notificationsDb = services.GetRequiredService<NotificationsDbContext>();
     var reconciliationDb = services.GetRequiredService<ReconciliationDbContext>();
 
     await accountsWalletDb.Database.MigrateAsync();
     await billerCatalogDb.Database.MigrateAsync();
     await billerIntegrationDb.Database.MigrateAsync();
+    await feesCommissionsDb.Database.MigrateAsync();
+    await fraudChecksDb.Database.MigrateAsync();
+    await paymentProcessingDb.Database.MigrateAsync();
     await notificationsDb.Database.MigrateAsync();
     await reconciliationDb.Database.MigrateAsync();
 
@@ -111,6 +119,8 @@ if (app.Environment.IsDevelopment())
         accountsWalletDb,
         _ => passwordHasher.Hash(seedPassword));
     await BillerCatalogSeeder.SeedAsync(billerCatalogDb);
+    await FeesCommissionsSeeder.SeedAsync(feesCommissionsDb);
+    await FraudChecksSeeder.SeedAsync(fraudChecksDb);
 }
 
 app.MapGet("/", () => Results.Ok(new { service = "PayLink API", status = "Running" }));
