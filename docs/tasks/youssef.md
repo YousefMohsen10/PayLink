@@ -53,8 +53,8 @@
   - Implement `deploy/deploy-local.ps1` and `deploy/rollback.ps1`; tag/retain the previous image, deploy the new stack, and restore on rollback.
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
-- [ ] **YO-09 — README, deployment comparison, and prompt log**
-  - Status: IN PROGRESS — Added a two-command clean-clone README, one-page deployment comparison, and two Phase 2 prompt-log entries. Clean-clone validation is included in the full-stack smoke test.
+- [x] **YO-09 — README, deployment comparison, and prompt log**
+  - Status: DONE — `README.md` documents clean-clone startup in exactly two PowerShell commands (`Copy-Item .env.example .env` and `docker compose up --build`). The GitHub Actions clean checkout smoke job copies the example environment, builds and starts the full Compose stack, verifies all eight services and live API dependency health, and passed in CI run `50289750639`. `docs/deployment-comparison.md` is a concise 434-word comparison of local Compose, a cloud VM, and managed containers covering cost, scaling, and risks. `docs/prompt-log.md` contains five Phase 2 entries for Youssef, each with a `Fixed` verdict describing the reviewed defect and correction.
   - Document clean-clone startup in exactly two commands; compare local Compose, cloud VM, and managed containers by cost, scaling, and risk; add at least 2 Phase 2 prompt-log entries.
   - **Done when:** A fresh-clone walkthrough succeeds, the comparison is one page, and at least 1 prompt entry is Rejected/Fixed.
 
