@@ -13,8 +13,8 @@
 
 ## Tasks
 
-- [ ] **YO-01 — Environment and Compose foundation**
-  - Status: IN PROGRESS — Added `.env.example` and Compose wiring for SQL Server, API, frontend, and RabbitMQ; all four mock services are included in the consolidated Phase 2 stack. Compose configuration is valid; the full-stack smoke test found and fixed an empty TopUpNet Dockerfile, and a rerun is pending.
+- [x] **YO-01 — Environment and Compose foundation**
+  - Status: DONE — `.env.example` and Compose wiring cover SQL Server, API, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway. CI run `50289750639` passed `docker compose config --quiet`, built the backend/frontend images, started all eight services, verified `/api/health` as `Healthy`, and completed teardown. `.env.example` contains local-development placeholders, not production credentials.
   - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
   - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
 
