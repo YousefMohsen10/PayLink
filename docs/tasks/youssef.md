@@ -14,7 +14,7 @@
 ## Tasks
 
 - [ ] **YO-01 — Environment and Compose foundation**
-  - Status: IN PROGRESS — Added `.env.example` and Compose wiring for SQL Server, API, frontend, and RabbitMQ; all four mock services are included in the consolidated Phase 2 stack. Full container startup verification remains.
+  - Status: IN PROGRESS — Added `.env.example` and Compose wiring for SQL Server, API, frontend, and RabbitMQ; all four mock services are included in the consolidated Phase 2 stack. Compose configuration is valid; the full-stack smoke test found and fixed an empty TopUpNet Dockerfile, and a rerun is pending.
   - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
   - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
 
@@ -29,7 +29,7 @@
   - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
 
 - [ ] **YO-04 — API host and OpenAPI**
-  - Status: IN PROGRESS — API host uses the current `develop` composition root, registers AccountsWallet, BillerCatalog, BillerIntegration persistence, PaymentProcessing, Notifications, and Reconciliation; enables JWT bearer, Problem Details, and OpenAPI with a bearer security scheme and documented `Idempotency-Key` headers. Fees/Fraud modules and their endpoints remain pending their owner branch integration.
+  - Status: IN PROGRESS — API host uses the current `develop` composition root, registers AccountsWallet, BillerCatalog, BillerIntegration persistence, PaymentProcessing, Notifications, and Reconciliation; enables JWT bearer, Problem Details, and OpenAPI with a bearer security scheme and documented `Idempotency-Key` headers. FeesCommissions and FraudChecks registrations plus Payments, Support, Fees, and Fraud endpoint maps have now been integrated from the owners' existing contracts. A provider-specific IBillerGateway adapter and Fees/Fraud schema migrations are still unavailable, so full bill-payment/admin runtime acceptance remains pending.
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
@@ -39,7 +39,7 @@
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [ ] **YO-06 — Thin React UI**
-  - Status: IN PROGRESS — Added a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin actions in the consolidated frontend; frontend lint/build passed. Payment/support/admin routes await the owner's module integration for end-to-end validation.
+  - Status: IN PROGRESS — Added a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin actions in the consolidated frontend; frontend lint/build passed. Payment/support/admin routes are now mapped in the API host; full demo flows remain pending a provider-specific biller adapter and Fees/Fraud schema migrations.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
@@ -49,7 +49,7 @@
   - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
 
 - [ ] **YO-08 — Local deploy and rollback**
-  - Status: IN PROGRESS — Added PowerShell deployment/rollback scripts with previous-image snapshots and health verification; full-stack CI smoke test is exercising them.
+  - Status: IN PROGRESS — Added PowerShell deployment/rollback scripts with previous-image snapshots and health verification; full-stack Compose startup and health passed; the latest rollback-script smoke run is pending.
   - Implement `deploy/deploy-local.ps1` and `deploy/rollback.ps1`; tag/retain the previous image, deploy the new stack, and restore on rollback.
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
