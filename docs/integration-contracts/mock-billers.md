@@ -304,7 +304,7 @@ The current mock signs the exact UTF-8 JSON request body with HMAC-SHA256 and se
 
 `POST /messages`
 
-Request:
+The gateway supports the generic mock request below for direct integration tests:
 
 ```json
 {
@@ -315,7 +315,22 @@ Request:
 }
 ```
 
-Successful response — `202 Accepted`:
+It also accepts the Notifications module provider contract sent by `HttpNotificationProvider`:
+
+```json
+{
+  "notificationId": "2a7c2d7e-73ac-4f30-8a65-25fbce2d7b20",
+  "accountId": "d7e14e3f-6b12-4db7-9d55-9dca52e90f44",
+  "paymentId": "2f9d6c1c-cc6b-4ad8-a9f7-b0bba2c39e12",
+  "channel": "Sms",
+  "subject": "Payment completed",
+  "message": "Your payment was completed."
+}
+```
+
+For the Notifications module contract, the mock uses `accountId` as the recorded recipient and `notificationId` as the correlation ID. Channel names are normalized case-insensitively.
+
+Successful response — `202 Accepted` (with an `X-Provider-Reference` response header):
 
 ```json
 {
