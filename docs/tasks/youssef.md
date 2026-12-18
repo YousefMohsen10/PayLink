@@ -44,7 +44,7 @@
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
 - [ ] **YO-07 — RabbitMQ Compose wiring**
-  - Status: IN PROGRESS — RabbitMQ management service, persistent volume, health check, and backend management credentials are configured. RabbitMQ event publisher/consumer integration remains with Sayed.
+  - Status: IN PROGRESS — RabbitMQ management service, persistent volume, broker health check, and environment-based AMQP connection settings are configured. Sayed's RabbitMQ publisher and the Notifications/Reconciliation consumers were merged into `develop` in PR #22. This branch aligns `.env.example` with the variable names consumed by Compose and extends the Compose smoke check to require both consumer containers to remain running; CI verification is pending.
   - Add RabbitMQ and its management configuration; coordinate credentials/connection settings with Sayed.
   - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
 
