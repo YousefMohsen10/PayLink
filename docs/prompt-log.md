@@ -57,6 +57,15 @@ We use AI assistants intentionally across every project stage (requirements, UML
 
 ---
 
+## Phase 2 Prompt Log Entries
+
+| Date | Author | Stage | Tool and model | Prompt | Summary of answer | Verdict (accepted, fixed, rejected) and why |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-18 | Member 3 (Youssef) | Biller integration / ElectroCo v2 | ChatGPT | **Role:** .NET integration engineer implementing the ElectroCo v2 mock contract. **Context:** Add HMAC-SHA256 request verification for the raw JSON request body. **Constraints:** Sign the exact UTF-8 bytes received over HTTP; use the configured shared secret and `X-ElectroCo-Signature`; compare signatures in constant time; do not deserialize and reserialize JSON before validation. **Output format:** Minimal endpoint implementation and integration tests for valid and invalid signatures. | The reviewed implementation validates the original request bytes, uses the configured secret, and covers valid/invalid signatures and fault modes in integration tests. | **Fixed:** A serialize-after-deserialize approach was rejected because whitespace and property ordering can change the signed payload. The mock was corrected to verify the raw request body and use a fixed-time comparison; CI run [50046801804](https://github.com/YousefMohsen10/PayLink/actions/runs/50046801804) passed the four required jobs. |
+| 2026-12-18 | Member 3 (Youssef) | Notifications provider compatibility | ChatGPT | **Role:** .NET integration engineer maintaining the PayLink SMS mock. **Context:** Make the mock compatible with the Notifications provider request contract without breaking the existing generic test contract. **Constraints:** Accept both payload shapes, normalize enum channel values such as `Sms`, retain useful notification metadata, return the provider reference header, and preserve the existing failure toggle. **Output format:** Backward-compatible endpoint changes, integration test, and contract documentation. | The mock accepts both request shapes, normalizes the channel, records notification metadata, returns `X-Provider-Reference`, and retains the existing 503 simulation. | **Fixed:** The original mock request shape did not match the Notifications provider contract (`accountId`/`notificationId` versus `recipient`/`correlationId`). Both contracts are now accepted and covered by an integration test. CI run [50280559727](https://github.com/YousefMohsen10/PayLink/actions/runs/50280559727) passed all four jobs. |
+
+---
+
 ## Phase 2 Continuation Note
 
 In **Phase 2**, append at least **5 new entries** directly to the chronological table above, including at least **5 AI suggestions rejected or fixed** (covering design-pattern refactoring critiques, TDD tests, ADRs, event-driven evolution, the ElectroCo v2 change request, and CI/CD deployment). Continue following the Section 5 structured-prompt standard (`Role`, `Context`, `Constraints`, `Output format`), commit attribution convention (`>50%` AI-authored), and zero-secrets policy.
