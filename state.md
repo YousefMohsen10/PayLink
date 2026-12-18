@@ -18,16 +18,16 @@
 
 | ID | Owner | Task / completion evidence | Status |
 |---|---|---|---|
-| MO-01 | Mohab | Implement PaymentProcessing state machine, legal transitions, history, and payment orchestration; tests pass. | TODO |
-| MO-02 | Mohab | Implement payment idempotency, replay handling, payload-mismatch `409`, and HC-1 behavior; tests pass. | TODO |
-| MO-03 | Mohab | Implement fee strategies, promotion handling, exact decimal rounding, agent commission, and TDD Feature #3. | TODO |
-| MO-04 | Mohab | Implement FraudChecks rule chain, limits, velocity, and block/unblock behavior; tests pass. | TODO |
-| MO-05 | Mohab | Deliver PaymentProcessing inquiry/payment/status/support/refund endpoints and related tests. | TODO |
-| MO-06 | Mohab | Deliver runtime fee/promotion and fraud-limit endpoints with audit behavior and tests. | TODO |
-| MO-07 | Mohab | Complete State, Strategy, and Chain of Responsibility pattern dossiers and folder mapping. | TODO |
-| MO-08 | Mohab | Expand ADR-002 and write the one-page Performance, Availability, and Modifiability analysis. | TODO |
-| MO-09 | Mohab | Add at least 2 Phase 2 prompt-log entries, including at least 2 Rejected/Fixed critiques across owned patterns. | TODO |
-| MO-10 | Mohab | Compile and visually verify the Final Report PDF, maximum 15 pages, incorporating the team's evidence. | TODO |
+| MO-01 | Mohab | Implement PaymentProcessing state machine, legal transitions, history, and payment orchestration; tests pass. | DONE |
+| MO-02 | Mohab | Implement payment idempotency, replay handling, payload-mismatch `409`, and HC-1 behavior; tests pass. | DONE |
+| MO-03 | Mohab | Implement fee strategies, promotion handling, exact decimal rounding, agent commission, and TDD Feature #3. | DONE |
+| MO-04 | Mohab | Implement FraudChecks rule chain, limits, velocity, and block/unblock behavior; tests pass. | DONE |
+| MO-05 | Mohab | Deliver PaymentProcessing inquiry/payment/status/support/refund endpoints and related tests. | DONE |
+| MO-06 | Mohab | Deliver runtime fee/promotion and fraud-limit endpoints with audit behavior and tests. | DONE |
+| MO-07 | Mohab | Complete State, Strategy, and Chain of Responsibility pattern dossiers and folder mapping. | DONE |
+| MO-08 | Mohab | Expand ADR-002 and write the one-page Performance, Availability, and Modifiability analysis. | DONE |
+| MO-09 | Mohab | Add at least 2 Phase 2 prompt-log entries, including at least 2 Rejected/Fixed critiques across owned patterns. | DONE |
+| MO-10 | Mohab | Compile and visually verify the Final Report PDF, maximum 15 pages, incorporating the team's evidence. | DONE |
 | ZE-01 | Zeyad | Define shared BuildingBlocks contracts and base dependency-boundary test for parallel module work. | DONE |
 | ZE-02 | Zeyad | Complete module DbContexts (`AccountsWallet`, `BillerCatalog`, `BillerIntegration`), versioned migrations, and seeders for 11 normalized tables; `UnitTests` (`11/11`) and `ArchitectureTests` (`2/2`) pass. | DONE |
 | ZE-03 | Zeyad | Deliver AccountsWallet persistence entities/configuration and initial migrations. | DONE |
@@ -75,6 +75,13 @@
 | 2026-12-16 | Zeyad | ZE-01 | Carried forward from the existing repository snapshot: shared BuildingBlocks interfaces and the base dependency-boundary test are present. |
 | 2026-12-16 | Zeyad | ZE-02, ZE-03, ZE-05 | Carried forward from the existing repository snapshot: initial AccountsWallet and BillerCatalog persistence models/configuration/migrations exist; the full database scope remains in progress. |
 | 2026-12-16 | Team | — | Created the global task register and member checklists from the Phase 2 execution playbook. Future progress must be recorded here and in the matching member checklist. |
+| 2026-12-17 | Mohab | MO-03, MO-06 | Delivered `FeesCommissions` on `feature/fees-commissions` with Strategy pattern (`FixedFeeStrategy`, `PercentageFeeStrategy`, `TieredFeeStrategy`, `PromotionFeeStrategy`), 40% agent commission, EF Core SQL Server persistence, and `/api/admin/config/fees`. TDD Feature #3 commits: `6402f3a` [RED], `2a4918b` [GREEN], `46d44a0` [REFACTOR], plus persistence/endpoints `b4fd42c`. Domain line coverage: 84.45%. |
+| 2026-12-17 | Mohab | MO-04, MO-06 | Delivered `FraudChecks` on `feature/fraud-checks` with Chain of Responsibility (`AccountBlockedRule` -> `SinglePaymentBoundsRule` -> `DailyLimitRule` [Africa/Cairo day] -> `VelocityCheckRule`), EF Core persistence, `/api/admin/config/fraud-limits`, and `/api/support/accounts/{id}/block`. Commits: `142715c`, `5a7de3a` (Chain refactor), `e696c43`. Domain line coverage: 87.08%. |
+| 2026-12-17 | Mohab | MO-01, MO-02, MO-05 | Delivered `PaymentProcessing` on `feature/payment-processing` with 8-state/9-transition State pattern (`IPaymentState`), SHA-256 `(AccountId, IdempotencyKey)` guard (`409` on mismatch), 9-step orchestrator, append-only `PaymentStateHistories`, Support timeline, post-completion `RefundRequest`, all 6 payment/support endpoints, and cross-module `IdempotencyHardCaseTests` (HC-1). TDD Feature #2 commits: `ac37278` [RED], `95c4f2f` [GREEN], `f9b7e14` [REFACTOR], plus `c51d32e`. `dotnet test PayLink.sln --configuration Release` passed: 75 unit, 2 architecture, 1 integration (HC-1) = 78/78 tests; Domain line coverage: 87.69%. |
+| 2026-12-17 | Mohab | MO-07 | Completed five-part design pattern dossiers (`docs/patterns/state.md`, `docs/patterns/strategy.md`, `docs/patterns/chain-of-responsibility.md`) and master repository folder mapping (`docs/patterns/README.md`) with authentic before/after commits and 3 concrete human critiques per pattern. |
+| 2026-12-17 | Mohab | MO-08 | Expanded `docs/adr/ADR-002-modular-monolith.md` with 3-option architectural comparison matrix (Modular Monolith + RabbitMQ vs. Day-1 Microservices vs. Classic N-Tier) and created one-page `docs/quality-analysis.md` covering Performance (`NFR-2`), Availability (`NFR-3`, `HC-2/3/5`), and Modifiability (`NFR-4`, `HC-8`, ElectroCo v2, `FR-24`). |
+| 2026-12-17 | Mohab | MO-09 | Added 3 Phase 2 entries (#16 Strategy Fixed, #17 Chain + EF Core `datetime2` Fixed, #18 State Rejected & Fixed) to `docs/prompt-log.md` and updated Phase 1 + Phase 2 summary statistics. |
+| 2026-12-17 | Mohab | MO-10 | Compiled and visually verified all 15 pages of `docs/final-report/PayLink_Phase2_Final_Report.pdf` via `docs/final-report/build_final_report.py` (exact 15/15 pages, 3 custom SVG diagrams, synced with merged `develop` evidence, plus clearly marked remaining team slots for one-command refresh prior to `final` tag). |
 | 2026-12-17 | Sayed | SA-01 | Started Notifications Observer and HC-5 work on `feature/sayed-sa-01`; beginning with failing tests. |
 | 2026-12-17 | Sayed | SA-01 | Added notification delivery attempt tracking and bounded retry state; UnitTests pass (11/11). TDD commits: `181ee37` [RED], `5294e50` [GREEN], `4413f17` [REFACTOR]. Observer/event templates, persistence, and HC-5 integration remain in progress. |
 | 2026-12-17 | Sayed | SA-01 | Completed the in-process payment Observer, completion/refund templates, HTTP gateway adapter, EF Core notification/attempt tables and migration, and HC-5 coverage. `dotnet test PayLink.sln --no-restore -m:1` passed: 17 unit, 2 integration, and 2 architecture tests. TDD evidence: `05c896a` [RED], `57d2a53` [GREEN], `04b38e2` [RED], `5757bd6` [GREEN], `3a04708` [REFACTOR]. |
@@ -102,11 +109,11 @@ The following implementation snapshot was carried forward from the previous `sta
 | AccountsWallet | Zeyad | Persistence, auth, wallet operations/endpoints, ledger concurrency handling, and TDD Feature #1 are complete. |
 | BillerCatalog | Zeyad | Persistence, catalog validation, customer discovery, and Admin CRUD/status endpoints are complete. |
 | BillerIntegration | Zeyad | Scaffold only; adapters, callbacks, retries, and v2 change request remain. |
-| PaymentProcessing | Mohab | Scaffold only; payment state machine, idempotency, orchestration, and endpoints remain. |
-| FeesCommissions | Mohab | Scaffold only; strategies, promotions, commissions, and endpoints remain. |
-| FraudChecks | Mohab | Scaffold only; rule chain, limits, and endpoints remain. |
-| Notifications | Sayed | Scaffold only; Observer, retry behavior, and RabbitMQ consumer remain. |
-| Reconciliation | Sayed | Scaffold only; settlement processing, reporting, audit, and RabbitMQ projection remain. |
+| PaymentProcessing | Mohab | Implemented (State pattern, 9-step orchestrator, SHA-256 HC-1 idempotency, Support timeline, FR-27 RefundRequest, EF Core persistence, endpoints, TDD #2; 87.69% domain coverage). |
+| FeesCommissions | Mohab | Implemented (Strategy pattern, single-biller promo, 40% agent commission, EF Core persistence, runtime admin config endpoint, TDD #3; 84.45% domain coverage). |
+| FraudChecks | Mohab | Implemented (Chain of Responsibility, Cairo daily limits, 60s velocity 10-min block, EF Core persistence, admin/support endpoints; 87.08% domain coverage). |
+| Notifications | Sayed | Implemented Stage 2 Observer, templates, 3-retry-to-Undelivered delivery, EF Core migration, and TDD #4 / HC-5; RabbitMQ evolution remains. |
+| Reconciliation | Sayed | Implemented CSV/JSON settlement ingestion, HC-7 discrepancies, Daily Totals, SQL persistence, and API routes; AuditLog (`SA-03`) and RabbitMQ projection remain. |
 
 ## Team Rules
 
