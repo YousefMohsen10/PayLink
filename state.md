@@ -46,7 +46,7 @@
 | YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | DONE |
 | YO-06 | Youssef | Deliver thin React UI for auth, wallet, bill payment, support/reconciliation, and admin demo flows. | IN PROGRESS |
 | YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers. | IN PROGRESS |
-| YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | IN PROGRESS |
+| YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | DONE |
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | IN PROGRESS |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
@@ -87,7 +87,7 @@
 | 2026-12-18 | Youssef | YO-05 | Completed startup and health behavior. Development startup applies all currently available migrations (AccountsWallet, BillerCatalog, BillerIntegration, Notifications, Reconciliation) and idempotently seeds AccountsWallet/BillerCatalog. `/api/health` reports bounded SQL Server connectivity and RabbitMQ TCP reachability independently and returns 503 if either fails. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) started all eight Compose services, verified API health as `Healthy`, and exercised deploy/rollback health checks. |
 | 2026-12-18 | Youssef | YO-06 | Added responsive API console for auth, wallet, billers, payments, support, reconciliation, and admin; frontend lint/build passed. End-to-end payment/support/admin flows await module integration. |
 | 2026-12-18 | Youssef | YO-07 | Added RabbitMQ Compose service, persistent volume, broker health check, and backend connection settings. Event publisher/consumer integration remains with Sayed. |
-| 2026-12-18 | Youssef | YO-08 | Added local PowerShell deploy/rollback scripts; CI full-stack smoke test is exercising image snapshot, deploy, rollback, and health verification. |
+| 2026-12-18 | Youssef | YO-08 | Completed and verified local deployment/rollback. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639), job `Compose startup and deploy rollback`, successfully exercised both scripts: deploy completed with API health passing; rollback restored the saved image snapshot, recreated the stack without rebuilding, and passed API health. Final `/api/health` response reported SQL Server and RabbitMQ as Healthy. |
 | 2026-12-18 | Youssef | YO-09 | Added clean-clone two-command README, deployment comparison, and two Phase 2 prompt-log entries; CI clean-clone verification is in progress. |
 
 ## Repository Snapshot and Current Scope
