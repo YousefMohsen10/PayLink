@@ -51,7 +51,7 @@
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
 | SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | TODO |
-| SA-04 | Sayed | Evolve Notifications and Reconciliation to RabbitMQ consumers with idempotent handling and dead-letter visibility. | TODO |
+| SA-04 | Sayed | Evolve Notifications and Reconciliation to RabbitMQ consumers with idempotent handling and dead-letter visibility. | IN PROGRESS |
 | SA-05 | Sayed | Upgrade CI for format/lint, build, tests, Docker builds, and a verified domain-line coverage gate of at least 70%. | TODO |
 | SA-06 | Sayed | Wire main-branch local auto-deploy and health verification into CI; document rollback on failure. | TODO |
 | SA-07 | Sayed | Add and pass deterministic integration tests for HC-1 through HC-8, coordinating implementation with module owners. | TODO |
@@ -86,6 +86,7 @@
 | 2026-12-17 | Sayed | SA-01 | Added notification delivery attempt tracking and bounded retry state; UnitTests pass (11/11). TDD commits: `181ee37` [RED], `5294e50` [GREEN], `4413f17` [REFACTOR]. Observer/event templates, persistence, and HC-5 integration remain in progress. |
 | 2026-12-17 | Sayed | SA-01 | Completed the in-process payment Observer, completion/refund templates, HTTP gateway adapter, EF Core notification/attempt tables and migration, and HC-5 coverage. `dotnet test PayLink.sln --no-restore -m:1` passed: 17 unit, 2 integration, and 2 architecture tests. TDD evidence: `05c896a` [RED], `57d2a53` [GREEN], `04b38e2` [RED], `5757bd6` [GREEN], `3a04708` [REFACTOR]. |
 | 2026-12-17 | Sayed | SA-02 | Implemented settlement CSV/JSON ingestion, exact-decimal matching, discrepancy and Daily Totals reporting, SQL report persistence, API routes, and a composition-root adapter that delegates eligible `Unknown` resolution to PaymentProcessing after three status re-queries. Evidence: 20 UnitTests and 2 ArchitectureTests passed, including HC-7 terminal-state preservation and wallet hold resolution through the payment orchestrator. |
+| 2026-12-18 | Sayed | SA-04 | Implemented the RabbitMQ publisher, separate Notifications and Reconciliation consumers/queues in Compose, bounded retry and dead-letter handling, notification event/channel deduplication with pending-delivery resume, and an idempotent Reconciliation outcome projection with migrations. `dotnet build src/Backend/PayLink.Api/PayLink.Api.csproj --no-restore -m:1` passed and `docker compose config --quiet` passed with a local sample SQL password. Acceptance tests and live broker verification remain; the transactional outbox is documented as follow-up reliability work. |
 
 ## Repository Snapshot and Current Scope
 

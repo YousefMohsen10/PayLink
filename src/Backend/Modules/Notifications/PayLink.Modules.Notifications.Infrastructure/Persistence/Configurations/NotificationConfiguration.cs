@@ -11,6 +11,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.ToTable("Notifications");
         builder.HasKey(notification => notification.NotificationId);
         builder.Property(notification => notification.AccountId).IsRequired();
+        builder.Property(notification => notification.IntegrationEventId);
         builder.Property(notification => notification.NotificationType).HasMaxLength(64).IsRequired();
         builder.Property(notification => notification.Channel).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(notification => notification.Subject).HasMaxLength(256).IsRequired();
@@ -20,6 +21,8 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.Property(notification => notification.CreatedAtUtc).HasColumnType("datetimeoffset").IsRequired();
         builder.Property(notification => notification.DeliveredAtUtc).HasColumnType("datetimeoffset");
         builder.HasIndex(notification => notification.PaymentId);
+        builder.HasIndex(notification => new { notification.IntegrationEventId, notification.Channel })
+            .IsUnique().HasFilter("[IntegrationEventId] IS NOT NULL");
         builder.HasMany(notification => notification.Attempts)
             .WithOne()
             .HasForeignKey(attempt => attempt.NotificationId)

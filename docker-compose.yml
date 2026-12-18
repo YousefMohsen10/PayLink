@@ -1,4 +1,21 @@
 services:
+    rabbitmq:
+        image: rabbitmq:4-management
+        environment:
+            RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-paylink}
+            RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-paylink}
+        ports:
+            - "5672:5672"
+            - "15672:15672"
+        volumes:
+            - rabbitmq_data:/var/lib/rabbitmq
+        healthcheck:
+            test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 20s
+
     db:
         image: mcr.microsoft.com/mssql/server:2022-latest
         environment:
@@ -28,11 +45,44 @@ services:
             ASPNETCORE_ENVIRONMENT: Development
             ASPNETCORE_HTTP_PORTS: 8080
             ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/
         depends_on:
             db:
                 condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
         ports:
             - "5080:8080"
+
+    notifications-consumer:
+        build:
+            context: .
+            dockerfile: src/Backend/PayLink.Api/Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/
+            PAYLINK_CONSUMER: Notifications
+        depends_on:
+            db:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+
+    reconciliation-consumer:
+        build:
+            context: .
+            dockerfile: src/Backend/PayLink.Api/Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/
+            PAYLINK_CONSUMER: Reconciliation
+        depends_on:
+            db:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
 
     frontend:
         build:
@@ -45,3 +95,4 @@ services:
 
 volumes:
     sqlserver_data:
+    rabbitmq_data:

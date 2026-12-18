@@ -16,9 +16,22 @@ public sealed class NotificationDeliveryDispatcher(
         Notification notification,
         CancellationToken cancellationToken = default)
     {
-        await repository.SaveAsync(notification, cancellationToken);
+        if (repository is IIdempotentNotificationRepository idempotentRepository)
+        {
+            if (!await idempotentRepository.TryCreateAsync(notification, cancellationToken))
+            {
+                if (notification.IntegrationEventId is not { } eventId) return;
+                notification = await idempotentRepository.FindByEventAsync(eventId, notification.Channel, cancellationToken)
+                    ?? throw new InvalidOperationException("An idempotent notification could not be reloaded.");
+                if (notification.Status is NotificationStatus.Delivered or NotificationStatus.Undelivered) return;
+            }
+        }
+        else
+        {
+            await repository.SaveAsync(notification, cancellationToken);
+        }
 
-        for (var attemptNumber = 1; attemptNumber <= MaxRetries + 1; attemptNumber++)
+        for (var attemptNumber = notification.Attempts.Count + 1; attemptNumber <= MaxRetries + 1; attemptNumber++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 

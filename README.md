@@ -1,12 +1,13 @@
 # PayLink
 
-PayLink is a university team project. This repository currently provides the Phase 1 development foundation: a React/Vite welcome page, an ASP.NET Core API health endpoint, SQL Server, Docker Compose, and CI. Business features are intentionally out of scope.
+PayLink is a university team project implementing a .NET modular monolith with SQL Server and RabbitMQ workers for asynchronous Notifications and Reconciliation processing.
 
 ## Technology stack
 
 - React 19 and Vite, served by Nginx
 - ASP.NET Core Web API on .NET 10
 - Microsoft SQL Server 2022 Developer container
+- RabbitMQ 4 with Management UI for Notifications and Reconciliation consumers
 - Docker Compose and GitHub Actions
 
 ## Prerequisites
@@ -24,14 +25,15 @@ Install Git, Docker Desktop (with Linux containers enabled), and optionally .NET
 
 ## Run with Docker Compose
 
-From the repository root:
+From the repository root, copy `.env.example` to `.env`, then run:
 
+```bash
 docker compose up --build
 ```
 
-On PowerShell, use `Copy-Item .env.example .env` for the first command. Visit the frontend at **http://localhost:8080**. The page checks the API through Nginx at `/api/health`; the standalone API endpoint is **http://localhost:5080/api/health**. SQL Server listens on **localhost:1433** (database name `PayLink`, login `sa`).
+On PowerShell, copy the file with `Copy-Item .env.example .env`. Visit the frontend at **http://localhost:3000**. The API endpoint is **http://localhost:5080/api/health**. SQL Server listens on **localhost:1433** (database name `PayLink`, login `sa`); RabbitMQ Management is at **http://localhost:15672** (example login `paylink` / `paylink`). The API publishes payment outcome events; `notifications-consumer` and `reconciliation-consumer` process their durable queues separately.
 
-To stop services, press Ctrl+C and run `docker compose down`. Data stays in the `sqlserver_data` named volume. To delete containers and the database volume, run `docker compose down --volumes` (this permanently deletes local database data).
+To stop services, press Ctrl+C and run `docker compose down`. Data stays in the `sqlserver_data` and `rabbitmq_data` named volumes. To delete containers and both volumes, run `docker compose down --volumes` (this permanently deletes local database and broker data).
 
 Useful commands:
 
@@ -39,6 +41,7 @@ Useful commands:
 docker compose ps
 docker compose logs -f
 docker compose logs -f backend
+docker compose logs -f notifications-consumer reconciliation-consumer
 docker compose down
 ```
 
