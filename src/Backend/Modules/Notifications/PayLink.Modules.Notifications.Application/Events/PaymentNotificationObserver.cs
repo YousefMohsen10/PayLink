@@ -32,7 +32,8 @@ public sealed class PaymentNotificationObserver(
                 channel,
                 subject,
                 message,
-                dateTimeProvider.UtcNow);
+                dateTimeProvider.UtcNow,
+                paymentEvent.EventId);
 
             // Each channel has its own delivery state. A failed SMS never prevents Push.
             await dispatcher.DeliverAsync(notification, cancellationToken);

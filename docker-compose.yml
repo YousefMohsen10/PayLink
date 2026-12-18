@@ -1,4 +1,23 @@
 services:
+    rabbitmq:
+        image: rabbitmq:4-management
+        environment:
+            RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-paylink}
+            RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-paylink}
+            RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-paylink}
+        ports:
+            - "${RABBITMQ_PORT:-5672}:5672"
+            - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+        volumes:
+            - rabbitmq_data:/var/lib/rabbitmq
+        healthcheck:
+            test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 20s
+        restart: unless-stopped
+
     db:
         image: mcr.microsoft.com/mssql/server:2022-latest
         environment:
@@ -36,10 +55,11 @@ services:
             RabbitMQ__Host: rabbitmq
             RabbitMQ__ManagementUri: http://rabbitmq:15672
             RabbitMQ__Port: 5672
-            RabbitMQ__UserName: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
-            RabbitMQ__Password: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+            RabbitMQ__UserName: ${RABBITMQ_USER:-paylink}
+            RabbitMQ__Password: ${RABBITMQ_PASSWORD:-paylink}
             RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-paylink}
             ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
         depends_on:
             db:
                 condition: service_healthy
@@ -49,24 +69,35 @@ services:
             - "${BACKEND_PORT:-5080}:8080"
         restart: unless-stopped
 
-    rabbitmq:
-        image: rabbitmq:3-management
+    notifications-consumer:
+        build:
+            context: .
+            dockerfile: src/Backend/PayLink.Api/Dockerfile
         environment:
-            RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
-            RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
-            RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-paylink}
-        ports:
-            - "${RABBITMQ_PORT:-5672}:5672"
-            - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
-        volumes:
-            - rabbitmq_data:/var/lib/rabbitmq
-        healthcheck:
-            test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-            interval: 10s
-            timeout: 5s
-            retries: 10
-            start_period: 20s
-        restart: unless-stopped
+            ASPNETCORE_ENVIRONMENT: Development
+            ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
+            PAYLINK_CONSUMER: Notifications
+        depends_on:
+            db:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
+
+    reconciliation-consumer:
+        build:
+            context: .
+            dockerfile: src/Backend/PayLink.Api/Dockerfile
+        environment:
+            ASPNETCORE_ENVIRONMENT: Development
+            ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
+            RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
+            PAYLINK_CONSUMER: Reconciliation
+        depends_on:
+            db:
+                condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
 
     frontend:
         build:

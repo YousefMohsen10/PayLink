@@ -1,5 +1,8 @@
 # ADR-003: Module Communication
 
-- **Status:** Accepted (Phase 1 Baseline)
+- **Status:** Accepted (Phase 2 transport implemented; verification in progress)
 - **Decision:** Modules do not reference one another's internal projects. Cross-module workflows use explicit public contracts and integration events.
-- **Phase 2 evolution note:** Synchronous public contracts and an in-process dispatcher support baseline modular workflows, while `Notifications` and `Reconciliation` evolve to asynchronous event-driven messaging in Phase 2; the in-process dispatcher, transactional outbox, and external message broker choices remain open for Phase 2 implementation.
+- **Decision detail:** The API publishes `PaymentNotificationEvent` to the durable `paylink.integration.events` topic exchange. The `paylink.notifications` and `paylink.reconciliation` durable queues bind independently to this event type. Notifications records the event ID and channel under a unique filtered index before sending, so redelivery does not create a second notification for that event/channel. Reconciliation stores the event ID as the primary key of its payment-outcome projection.
+- **Failure handling:** Consumers acknowledge after successful handler completion. Handler failures are retried twice with a short delay; the third failed attempt is rejected into a queue-specific durable dead-letter queue. Invalid event types are dead-lettered directly. Broker retries and dead letters are visible in RabbitMQ Management.
+- **Compose:** RabbitMQ Management runs on `localhost:15672`; the API publishes, and separate `notifications-consumer` and `reconciliation-consumer` services consume their own queues.
+- **Trade-off / remaining reliability work:** This is at-least-once delivery with idempotent consumers. The publisher currently sends after the payment transaction commits; there is no transactional outbox yet, so an outage between commit and broker publish can lose an event. Payment finality remains independent of broker availability.

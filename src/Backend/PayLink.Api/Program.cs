@@ -22,8 +22,13 @@ using PayLink.Modules.Notifications.Infrastructure.Persistence;
 using PayLink.Modules.PaymentProcessing.Infrastructure.Persistence;
 using PayLink.Modules.Reconciliation.Application.Contracts;
 using PayLink.Modules.Reconciliation.Infrastructure.Persistence;
+using PayLink.Modules.Notifications.Infrastructure.Persistence;
+using PayLink.Modules.Reconciliation.Application.Events;
+using PayLink.BuildingBlocks.Application.Contracts.Events;
+using PayLink.BuildingBlocks.Infrastructure.Events;
 
 var builder = WebApplication.CreateBuilder(args);
+var consumerRole = builder.Configuration["PAYLINK_CONSUMER"];
 
 var connectionString = builder.Configuration.GetConnectionString("PayLink")
     ?? throw new InvalidOperationException("ConnectionStrings:PayLink must be configured.");
@@ -42,6 +47,22 @@ builder.Services.AddPaymentProcessingModule(connectionString);
 builder.Services.AddNotificationsModule(connectionString, notificationProviderEndpoint);
 builder.Services.AddReconciliationPersistence(connectionString);
 builder.Services.AddScoped<IReconciliationPaymentGateway, PaymentProcessingReconciliationGateway>();
+
+if (!string.Equals(consumerRole, "Reconciliation", StringComparison.OrdinalIgnoreCase))
+{
+    var notificationEndpoint = builder.Configuration["Notifications:ProviderEndpoint"]
+        ?? "http://sms-gateway:8080/api/notifications";
+    builder.Services.AddNotificationsModule(connectionString, new Uri(notificationEndpoint));
+}
+if (string.Equals(consumerRole, "Reconciliation", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddScoped<IIntegrationEventHandler, ReconciliationPaymentEventConsumer>();
+
+builder.Services.AddRabbitMqIntegrationEvents(builder.Configuration);
+if (string.Equals(consumerRole, "Notifications", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddRabbitMqConsumer("paylink.notifications");
+else if (string.Equals(consumerRole, "Reconciliation", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddRabbitMqConsumer("paylink.reconciliation");
+
 var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

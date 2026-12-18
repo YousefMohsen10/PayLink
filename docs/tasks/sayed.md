@@ -29,7 +29,8 @@
   - **Done when:** Audit records are immutable, covered by tests, and available through the audit-log endpoint.
 
 - [ ] **SA-04 — RabbitMQ evolution**
-  - Evolve Notifications and Reconciliation from in-process events to RabbitMQ consumers.
+  - Status: IN PROGRESS
+  - Evolve Notifications and Reconciliation from in-process events to RabbitMQ consumers. RabbitMQ publisher, separate durable consumer queues, dead-letter routing, notification event/channel deduplication, and Reconciliation payment-outcome projection are implemented in progress.
   - **Done when:** Consumers handle duplicate messages idempotently, retry/dead-letter behavior is observable, and both consumers run in Compose.
 
 - [x] **SA-05 — CI quality and coverage gate**
