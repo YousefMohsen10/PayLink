@@ -17,8 +17,8 @@ const sections = [
     label: 'Authentication',
     description: 'Register or sign in. A successful login automatically applies the returned JWT to protected requests.',
     actions: [
-      { id: 'register', title: 'Register account', method: 'POST', path: '/api/auth/register', body: '{\n  "fullName": "Demo Customer",\n  "email": "customer@example.com",\n  "phoneNumber": "01000000000",\n  "password": "ChangeThis123!",\n  "role": "Customer"\n}', description: 'Create a customer account using the RegisterAccountCommand contract.' },
-      { id: 'login', title: 'Login', method: 'POST', path: '/api/auth/login', body: '{\n  "email": "customer@example.com",\n  "password": "ChangeThis123!"\n}', description: 'Sign in. The returned access token is applied automatically to protected requests.' },
+      { id: 'register', title: 'Register account', method: 'POST', path: '/api/auth/register', body: '{\n  "fullName": "Demo Customer",\n  "email": "sara@paylink.local",\n  "phoneNumber": "+201000000004",\n  "password": "PayLink-LocalOnly-2026!",\n  "role": "Customer"\n}', description: 'Create a customer account using the RegisterAccountCommand contract.' },
+      { id: 'login', title: 'Login', method: 'POST', path: '/api/auth/login', body: '{\n  "email": "sara@paylink.local",\n  "password": "PayLink-LocalOnly-2026!"\n}', description: 'Sign in. The returned access token is applied automatically to protected requests.' },
       { id: 'verify-account', title: 'Verify account', method: 'PATCH', path: '/api/admin/accounts/REPLACE_WITH_ACCOUNT_ID/verify', description: 'Verify an account (Admin role required).' },
     ],
   },
@@ -39,9 +39,9 @@ const sections = [
     description: 'Browse available providers and services before starting a bill inquiry.',
     actions: [
       { id: 'active-billers', title: 'Active billers', method: 'GET', path: '/api/billers/', description: 'List active billers.' },
-      { id: 'biller-services', title: 'Biller services', method: 'GET', path: '/api/billers/ElectroCo/services', description: 'Replace ElectroCo with the selected biller code.' },
-      { id: 'service-details', title: 'Service details', method: 'GET', path: '/api/billers/ElectroCo/services/ELECTRICITY', description: 'Replace the biller and service codes.' },
-      { id: 'bill-inquiry', title: 'Bill inquiry', method: 'POST', path: '/api/payments/inquiry', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "inputs": {\n    "accountNumber": "123456789"\n  }\n}', description: 'Check bill details using the BillInquiryCommand contract.' },
+      { id: 'biller-services', title: 'Biller services', method: 'GET', path: '/api/billers/ELECTROCO/services', description: 'Replace ElectroCo with the selected biller code.' },
+      { id: 'service-details', title: 'Service details', method: 'GET', path: '/api/billers/ELECTROCO/services/ELEC-BILL', description: 'Replace the biller and service codes.' },
+      { id: 'bill-inquiry', title: 'Bill inquiry', method: 'POST', path: '/api/payments/inquiry', body: '{\n  "billerCode": "ELECTROCO",\n  "serviceCode": "ELEC-BILL",\n  "inputs": {\n    "meterNumber": "12345678"\n  }\n}', description: 'Check bill details using the BillInquiryCommand contract.' },
     ],
   },
   {
@@ -49,7 +49,7 @@ const sections = [
     label: 'Payments',
     description: 'Pay an inquired bill, check its status, and request a post-completion refund.',
     actions: [
-      { id: 'pay-bill', title: 'Pay bill', method: 'POST', path: '/api/payments/', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "billAmount": 100,\n  "inputs": {\n    "accountNumber": "123456789"\n  }\n}', idempotency: true, description: 'Pay the bill using a unique Idempotency-Key header.' },
+      { id: 'pay-bill', title: 'Pay bill', method: 'POST', path: '/api/payments/', body: '{\n  "billerCode": "ELECTROCO",\n  "serviceCode": "ELEC-BILL",\n  "billAmount": 100,\n  "inputs": {\n    "meterNumber": "12345678"\n  }\n}', idempotency: true, description: 'Pay the bill using a unique Idempotency-Key header.' },
       { id: 'payment-status', title: 'Payment status', method: 'GET', path: '/api/payments/REPLACE_WITH_PAYMENT_REFERENCE', description: 'Replace the final path segment with the payment reference.' },
       { id: 'refund-request', title: 'Create refund request', method: 'POST', path: '/api/payments/REPLACE_WITH_PAYMENT_REFERENCE/refund-requests', body: '{\n  "reason": "Customer requested a review"\n}', description: 'Create a support-reviewed refund request for a completed payment.' },
     ],
@@ -142,7 +142,7 @@ function ActionCard({ action, onRun, busy }) {
 }
 
 function SettlementUpload({ onUpload, busy }) {
-  const [billerCode, setBillerCode] = useState('ElectroCo')
+  const [billerCode, setBillerCode] = useState('ELECTROCO')
   const [businessDate, setBusinessDate] = useState('2026-12-18')
   const [file, setFile] = useState(null)
   const [complete, setComplete] = useState(false)
