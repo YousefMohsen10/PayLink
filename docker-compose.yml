@@ -29,6 +29,7 @@ services:
             ASPNETCORE_ENVIRONMENT: Development
             ASPNETCORE_HTTP_PORTS: 8080
             RabbitMQ__Host: rabbitmq
+            RabbitMQ__ManagementUri: http://rabbitmq:15672
             RabbitMQ__Port: 5672
             RabbitMQ__UserName: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
             RabbitMQ__Password: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
