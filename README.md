@@ -30,6 +30,7 @@ The local services are exposed at:
 |---|---|
 | React frontend | http://localhost:3000 |
 | PayLink API health | http://localhost:5080/api/health |
+| OpenAPI document | http://localhost:5080/openapi/v1.json |
 | SQL Server | localhost:1433 |
 | RabbitMQ AMQP | localhost:5672 |
 | RabbitMQ Management UI | http://localhost:15672 |
@@ -39,6 +40,8 @@ The local services are exposed at:
 | SMS Gateway | http://localhost:5104 |
 
 RabbitMQ's local development credentials and all other sample values are in `.env.example`. Replace them before using a shared environment. Never commit `.env`.
+
+Development startup applies the available database migrations and seeds demo accounts and biller catalog data. The seeded administrator is `admin@paylink.local`; use the value of `DEVELOPMENT_SEED_PASSWORD` from `.env` to sign in. The provider gateway intentionally fails closed with `BILLER_ADAPTER_NOT_CONFIGURED` until the provider-specific adapter is integrated.
 
 To stop the stack, press Ctrl+C or run `docker compose down`. Data remains in the named SQL Server and RabbitMQ volumes. To remove all local data as well, run `docker compose down --volumes`.
 
