@@ -24,3 +24,7 @@ Thumbs.db
 
 # Local deployment snapshots
 deploy/.deployment-state.json
+
+# Python
+**/__pycache__/
+*.py[cod]
