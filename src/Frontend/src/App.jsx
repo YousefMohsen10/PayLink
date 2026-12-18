@@ -82,8 +82,8 @@ const sections = [
     description: 'Inspect biller, fee, and fraud administration settings.',
     actions: [
       { id: 'admin-billers', title: 'Biller administration', method: 'GET', path: '/api/admin/billers/', description: 'List configured billers (Admin role required).' },
-      { id: 'create-biller', title: 'Create biller', method: 'POST', path: '/api/admin/billers/', body: "{\n  \"billerCode\": \"NEWBILLER\",\n  \"name\": \"New Biller\",\n  \"category\": \"Electricity\",\n  \"protocol\": \"RestJson\",\n  \"integrationType\": \"Rest\",\n  \"adapterKey\": \"newbiller\"\n}", description: 'Create a biller using CreateBillerCommand.' },
-      { id: 'update-biller', title: 'Update biller', method: 'PUT', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID', body: "{\n  \"name\": \"Updated Biller\",\n  \"category\": \"Electricity\",\n  \"protocol\": \"RestJson\",\n  \"integrationType\": \"Rest\",\n  \"adapterKey\": \"newbiller\"\n}", description: 'Update biller configuration using UpdateBillerCommand.' },
+      { id: 'create-biller', title: 'Create biller', method: 'POST', path: '/api/admin/billers/', body: "{\n  \"billerCode\": \"NEWBILLER\",\n  \"name\": \"New Biller\",\n  \"category\": 0,\n  \"protocol\": 0,\n  \"integrationType\": \"Rest\",\n  \"adapterKey\": \"newbiller\"\n}", description: 'Create a biller using CreateBillerCommand.' },
+      { id: 'update-biller', title: 'Update biller', method: 'PUT', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID', body: "{\n  \"name\": \"Updated Biller\",\n  \"category\": 0,\n  \"protocol\": 0,\n  \"integrationType\": \"Rest\",\n  \"adapterKey\": \"newbiller\"\n}", description: 'Update biller configuration using UpdateBillerCommand.' },
       { id: 'enable-biller', title: 'Enable biller', method: 'PATCH', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID/enable', description: 'Enable a configured biller.' },
       { id: 'disable-biller', title: 'Disable biller', method: 'PATCH', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID/disable', description: 'Disable a configured biller.' },
       { id: 'delete-biller', title: 'Delete biller', method: 'DELETE', path: '/api/admin/billers/REPLACE_WITH_BILLER_ID', description: 'Delete a biller (Admin role required).' },
@@ -93,7 +93,7 @@ const sections = [
       { id: 'disable-biller-service', title: 'Disable biller service', method: 'PATCH', path: '/api/admin/billers/services/REPLACE_WITH_SERVICE_ID/disable', description: 'Disable a configured biller service.' },
       { id: 'delete-biller-service', title: 'Delete biller service', method: 'DELETE', path: '/api/admin/billers/services/REPLACE_WITH_SERVICE_ID', description: 'Delete a biller service (Admin role required).' },
       { id: 'fee-config', title: 'Fee configuration', method: 'GET', path: '/api/admin/config/fees/', description: 'Read current fee settings.' },
-      { id: 'update-fees', title: 'Update fee configuration', method: 'PUT', path: '/api/admin/config/fees/', body: "{\n  \"rules\": [\n    {\n      \"billerCode\": \"ELECTROCO\",\n      \"name\": \"Electricity fixed fee\",\n      \"feeType\": \"Fixed\",\n      \"fixedAmount\": 2.5\n    }\n  ],\n  \"promotion\": null,\n  \"agentCommissionRate\": 0.05,\n  \"reason\": \"Update demo fee configuration\"\n}", description: 'Update fees using UpdateFeeConfigRequest (Admin role required).' },
+      { id: 'update-fees', title: 'Update fee configuration', method: 'PUT', path: '/api/admin/config/fees/', body: "{\n  \"rules\": [\n    {\n      \"billerCode\": \"ELECTROCO\",\n      \"name\": \"Electricity fixed fee\",\n      \"feeType\": 0,\n      \"fixedAmount\": 2.5\n    }\n  ],\n  \"promotion\": null,\n  \"agentCommissionRate\": 0.05,\n  \"reason\": \"Update demo fee configuration\"\n}", description: 'Update fees using UpdateFeeConfigRequest (Admin role required).' },
       { id: 'fraud-config', title: 'Fraud limits', method: 'GET', path: '/api/admin/config/fraud-limits/', description: 'Read current fraud limits.' },
       { id: 'update-fraud', title: 'Update fraud limits', method: 'PUT', path: '/api/admin/config/fraud-limits/', body: "{\n  \"basicDailyLimit\": 5000,\n  \"verifiedDailyLimit\": 50000,\n  \"minSinglePayment\": 1,\n  \"maxSinglePayment\": 10000,\n  \"velocityMaxAttempts\": 5,\n  \"velocityWindowSeconds\": 60,\n  \"velocityBlockMinutes\": 15,\n  \"reason\": \"Update demo fraud limits\"\n}", description: 'Update fraud limits using UpdateFraudLimitsRequest (Admin role required).' },
     ],
@@ -201,7 +201,7 @@ if (action.id === 'card-topup' || action.id === 'agent-topup') parsedBody.idempo
 
     try {
       const base = apiBase.trim().replace(/\/$/, '')
-const requestUrl = /^https?:\\/\\//i.test(values.path) ? values.path : `${base}${values.path}`
+      const requestUrl = /^https?:\/\//i.test(values.path) ? values.path : base + values.path
       const result = await fetch(requestUrl
       const raw = await result.text()
       let data = raw
