@@ -32,6 +32,7 @@
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
 - [ ] **YO-05 — Startup and health**
+  - Status: IN PROGRESS — Added Development-mode EF Core migrations for the available AccountsWallet and BillerCatalog contexts, plus live SQL Server and RabbitMQ management health checks. Seed data and remaining module migrations must be integrated with the database/module owners.
   - Configure development migration/seed behavior and live dependency health checks.
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
