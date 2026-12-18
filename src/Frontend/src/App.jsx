@@ -8,7 +8,8 @@ const sections = [
     description: 'Check the API and inspect the main PayLink service areas.',
     actions: [
       { id: 'health', title: 'API health', method: 'GET', path: '/api/health', description: 'Check whether the API host is responding.' },
-      { id: 'root', title: 'API root', method: 'GET', path: '/', description: 'Check the API root status response.' },
+      { id: 'root', title: 'API root', method: 'GET', path: 'http://localhost:5080/', description: 'Call the backend root directly. Change localhost:5080 if your API uses another host or port.' },
+      { id: 'openapi', title: 'OpenAPI document', method: 'GET', path: 'http://localhost:5080/openapi/v1.json', description: 'Open the generated API document directly from the backend.' },
       { id: 'billers', title: 'Active billers', method: 'GET', path: '/api/billers/', description: 'Load the active biller catalog.' },
       { id: 'wallet', title: 'My wallet', method: 'GET', path: '/api/wallets/me', description: 'Load the signed-in customer wallet summary.' },
     ],
@@ -200,7 +201,8 @@ if (action.id === 'card-topup' || action.id === 'agent-topup') parsedBody.idempo
 
     try {
       const base = apiBase.trim().replace(/\/$/, '')
-      const result = await fetch(`${base}${values.path}`, { method: action.method, headers, body: requestBody })
+const requestUrl = /^https?:\\/\\//i.test(values.path) ? values.path : `${base}${values.path}`
+      const result = await fetch(requestUrl
       const raw = await result.text()
       let data = raw
       try { data = raw ? JSON.parse(raw) : null } catch { /* Keep plain-text responses readable. */ }
