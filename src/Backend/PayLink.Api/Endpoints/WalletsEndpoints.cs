@@ -33,8 +33,7 @@ public static class WalletsEndpoints
     public static async Task<IResult> GetMyWalletAsync(
         HttpContext httpContext,
         WalletQueryAndTopUpService walletService,
-        CancellationToken cancellationToken,
-        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
+        CancellationToken cancellationToken)
     {
         var accountId = AuthEndpoints.ResolveAccountId(httpContext.User);
         if (accountId == Guid.Empty)
@@ -91,7 +90,8 @@ public static class WalletsEndpoints
         HttpContext httpContext,
         CardTopUpCommand command,
         WalletQueryAndTopUpService walletService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         var accountId = AuthEndpoints.ResolveAccountId(httpContext.User);
         if (accountId == Guid.Empty)
