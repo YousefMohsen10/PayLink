@@ -188,7 +188,7 @@ export default function App() {
     if (action.method !== 'GET' && action.method !== 'DELETE' && values.body.trim()) {
       try {
         const parsedBody = JSON.parse(values.body)
-if (action.id === 'card-topup' || action.id === 'agent-topup') parsedBody.idempotencyKey = generatedIdempotencyKey
+        if (action.id === 'card-topup' || action.id === 'agent-topup') parsedBody.idempotencyKey = generatedIdempotencyKey
         requestBody = JSON.stringify(parsedBody)
       } catch {
         setRequestError('The request body is not valid JSON.')
@@ -200,7 +200,7 @@ if (action.id === 'card-topup' || action.id === 'agent-topup') parsedBody.idempo
     try {
       const base = apiBase.trim().replace(/\/$/, '')
       const requestUrl = /^https?:\/\//i.test(values.path) ? values.path : base + values.path
-      const result = await fetch(requestUrl
+      const result = await fetch(requestUrl, { method: action.method, headers, body: requestBody })
       const raw = await result.text()
       let data = raw
       try { data = raw ? JSON.parse(raw) : null } catch { /* Keep plain-text responses readable. */ }
