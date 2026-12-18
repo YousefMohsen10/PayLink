@@ -321,7 +321,7 @@ HTML_DOC = r"""<!DOCTYPE html>
     <span class="pill">Stack: .NET 10 (ASP.NET Core) · SQL Server 2022 · RabbitMQ · React 19</span>
     <span class="pill">Repo: github.com/YousefMohsen10/PayLink</span>
     <span class="pill">Phase 1 Tag: phase-1 · Release Tag: final</span>
-    <span class="pill">Report Compiled: 2026-12-17</span>
+    <span class="pill">Report Compiled: 2026-12-18</span>
   </div>
 </div>
 
@@ -342,9 +342,9 @@ HTML_DOC = r"""<!DOCTYPE html>
     <div class="kpi-desc">Coverlet line coverage (&gt;70% CI threshold)</div>
   </div>
   <div class="kpi amber">
-    <div class="kpi-num">78 / 78</div>
-    <div class="kpi-label">Passing Core Tests</div>
-    <div class="kpi-desc">75 Unit + 2 Arch + HC-1 Integration (Release)</div>
+    <div class="kpi-num">121 / 121</div>
+    <div class="kpi-label">Passing Solution Tests</div>
+    <div class="kpi-desc">116 Unit + 2 Arch + 3 Integration (Release)</div>
   </div>
 </div>
 
@@ -1162,14 +1162,16 @@ tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
       <td><code>4413f17</code>, <code>3a04708</code><br>Attempt history protection &amp; module composition <code>[REFACTOR]</code></td>
     </tr>
     <tr>
-      <td><strong>Feature #1: Ledger Wallet &amp; Concurrent Hold (HC-4)</strong><br><span class="small">Zeyad (<code>ZE-04</code>)</span></td>
-      <td colspan="3"><em>[Pending merge of Zeyad's <code>ZE-04</code> branch — insert exact <code>[RED]</code> / <code>[GREEN]</code> / <code>[REFACTOR]</code> SHAs prior to <code>final</code> tag]</em></td>
+      <td><strong>Feature #1: Ledger Wallet &amp; Concurrent Hold (HC-4)</strong><br><span class="small">Zeyad (<code>features/accounts-wallet</code>, PR #13)</span></td>
+      <td><code>258c96e</code><br><code>test(wallet): add failing tests for ledger balance, auth, and concurrent hold [RED]</code></td>
+      <td><code>f2121b3</code><br><code>Implement account auth and wallet workflows</code> (ledger + <code>UPDLOCK, ROWLOCK</code>)</td>
+      <td><code>a5a0be6</code><br><code>refactor(accounts-wallet): centralize domain guards</code></td>
     </tr>
   </tbody>
 </table>
 
 <h2 class="sub">6.2 Verified Coverlet Line Coverage (<code>dotnet test -c Release --collect:"XPlat Code Coverage"</code>)</h2>
-<p>Measured directly on 2026-12-17 against <code>PayLink.sln</code> in <code>Release</code> configuration (<strong>78/78 tests passing</strong>: 75 UnitTests, 2 ArchitectureTests, 1 HC-1 IntegrationTest; <code>dotnet format --verify-no-changes</code> exit 0). All three core domain assemblies comfortably exceed both the <strong>70%</strong> brief requirement and Mohab's <strong>75%</strong> target:</p>
+<p>Measured directly against <code>PayLink.sln</code> in <code>Release</code> configuration (<strong>121/121 integrated tests passing</strong>: 116 UnitTests, 2 ArchitectureTests, 3 IntegrationTests covering HC-1 &amp; HC-5). All three core domain assemblies comfortably exceed both the <strong>70%</strong> brief requirement and Mohab's <strong>75%</strong> target:</p>
 
 <div class="svg-wrap">
   <svg viewBox="0 0 740 160" width="100%" height="145" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
@@ -1259,8 +1261,8 @@ tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
       <td><strong>HC-4</strong></td>
       <td>Two concurrent wallet payments; balance covers only one</td>
       <td>SQL Server row lock / <code>ROWVERSION</code> lets 1 proceed and rejects 2nd (<code>Initiated → Rejected</code>); 0 negative balance.</td>
-      <td><code>AccountsWalletPersistenceModelTests.cs</code> + <code>WalletConcurrencyHardCaseTests.cs</code> (<code>ZE-04/SA-07</code>)</td>
-      <td><span class="badge badge-amber">Merge ZE-04</span></td>
+      <td><code>AccountsWalletPersistenceModelTests.cs</code> + <code>AccountsWalletWorkflowTests.cs</code> (<code>ZE-04</code> PR #13)</td>
+      <td><span class="badge badge-green">PASSING (ZE-04)</span></td>
     </tr>
     <tr>
       <td><strong>HC-5</strong></td>
@@ -1280,8 +1282,8 @@ tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
       <td><strong>HC-7</strong></td>
       <td>Nightly settlement lists payment PayLink marked <code>Failed</code></td>
       <td>Flags <code>BILLER_SETTLED_PAYLINK_FAILED</code> discrepancy for Support without mutating terminal state.</td>
-      <td><code>ReconciliationHardCaseTests.cs</code> (<code>SA-02/SA-07</code>)</td>
-      <td><span class="badge badge-amber">Merge SA-02</span></td>
+      <td><code>ReconciliationWorkflowTests.cs</code> + <code>ReconciliationPersistenceTests.cs</code> (<code>SA-02</code> PR #17)</td>
+      <td><span class="badge badge-green">PASSING (SA-02)</span></td>
     </tr>
     <tr>
       <td><strong>HC-8</strong></td>
@@ -1308,7 +1310,7 @@ tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
     <tr><td><strong>NFR-3 Resilience</strong></td><td>1-biller / SMS outage does not halt healthy flows</td><td>SMS exception isolation verified in <code>PaymentOrchestratorWorkflowTests</code> &amp; <code>HardCase5NotificationTests</code>; ElectroCo fault-toggle test in <code>SA-08</code>.</td></tr>
     <tr><td><strong>NFR-4 Modifiability</strong></td><td>0 files modified outside <code>BillerIntegration</code> on v2</td><td>Zero internal cross-module references verified by <code>PayLink.ArchitectureTests</code>; exact ElectroCo v2 diff slot on Page 9.</td></tr>
     <tr><td><strong>NFR-5 Auditability</strong></td><td>100% money &amp; admin actions audited (who/when/why)</td><td>Verified <code>IAuditLogger</code> calls across fee updates, fraud limit updates, manual/velocity blocks, payment completion/refund, duplicate callbacks, and FR-27 refund approvals.</td></tr>
-    <tr><td><strong>NFR-6 Testability</strong></td><td>≥ 70% domain line coverage + ≥ 3 TDD chains</td><td>Core domains at <strong>84.45%–87.69%</strong> (Coverlet); 3 TDD chains verified on Git branches (Feature #2, #3, #4) + Feature #1 pending <code>ZE-04</code>.</td></tr>
+    <tr><td><strong>NFR-6 Testability</strong></td><td>≥ 70% domain line coverage + ≥ 3 TDD chains</td><td>Core domains at <strong>84.45%–87.69%</strong> (Coverlet); all <strong>4 TDD chains</strong> verified on Git history (Features #1, #2, #3, #4); 121/121 solution tests passing.</td></tr>
     <tr><td><strong>NFR-7 Precision</strong></td><td>0 <code>float</code>/<code>double</code> in money; exact <code>decimal(18,2)</code></td><td>Enforced across all entities, EF configurations, <code>MoneyRounding</code> (<code>AwayFromZero</code>), and persistence model unit tests.</td></tr>
     <tr><td><strong>NFR-8 Security</strong></td><td>RBAC enforcement &amp; HMAC callbacks</td><td>Endpoint RBAC tests verify <code>403 Forbidden</code> for unauthorized roles across Fees, Fraud, Support, Payment Lookup, and Refund endpoints.</td></tr>
   </tbody>
@@ -1503,20 +1505,20 @@ Invoke-RestMethod http://localhost:5080/api/health</pre>
       <td><strong>12 / 15 (80.0%)</strong><br><span class="small">5 prompt-rewrite cycles</span></td>
     </tr>
     <tr>
-      <td><strong>Phase 2 — Logged &amp; Verified</strong><br><span class="small">Mohab (#16–#18) + Sayed (<code>SA-01</code> branch)</span></td>
-      <td><strong>4</strong><br><span class="small">(target ≥8 on final)</span></td>
-      <td>0 (0.0%)</td>
-      <td>3 (75.0%)</td>
-      <td>1 (25.0%)<br><span class="small">(Rejected &amp; Fixed)</span></td>
-      <td><strong>4 / 4 (100.0%)</strong></td>
+      <td><strong>Phase 2 — Logged &amp; Verified</strong><br><span class="small">Mohab (#16–#18) + Sayed (#19–#20: <code>SA-01</code>, <code>SA-02</code>)</span></td>
+      <td><strong>5</strong><br><span class="small">(target ≥8 on final)</span></td>
+      <td>1 (20.0%)</td>
+      <td>3 (60.0%)</td>
+      <td>1 (20.0%)<br><span class="small">(Rejected &amp; Fixed)</span></td>
+      <td><strong>4 / 5 (80.0%)</strong></td>
     </tr>
     <tr>
       <td><strong>Cumulative Logged Total</strong></td>
-      <td><strong>19</strong></td>
-      <td><strong>3 (15.8%)</strong></td>
-      <td><strong>12 (63.2%)</strong></td>
-      <td><strong>4 (21.1%)</strong></td>
-      <td><strong>16 / 19 (84.2%)</strong></td>
+      <td><strong>20</strong></td>
+      <td><strong>4 (20.0%)</strong></td>
+      <td><strong>12 (60.0%)</strong></td>
+      <td><strong>4 (20.0%)</strong></td>
+      <td><strong>16 / 20 (80.0%)</strong></td>
     </tr>
   </tbody>
 </table>
@@ -1602,12 +1604,12 @@ Invoke-RestMethod http://localhost:5080/api/health</pre>
     </tr>
   </thead>
   <tbody>
-    <tr><td>Core Domain Modules: <code>FeesCommissions</code>, <code>FraudChecks</code>, <code>PaymentProcessing</code> + 9 REST Endpoints + EF Core SQL Server models</td><td>Mohab</td><td><span class="badge badge-green">DONE</span> Verified Release build, <code>dotnet format</code> exit 0, 78/78 tests passing</td></tr>
+    <tr><td>Core Domain Modules: <code>FeesCommissions</code>, <code>FraudChecks</code>, <code>PaymentProcessing</code> + 9 REST Endpoints + EF Core SQL Server models</td><td>Mohab</td><td><span class="badge badge-green">DONE</span> Verified integrated Release build, 121/121 solution tests passing</td></tr>
     <tr><td>3 Five-Part Pattern Dossiers (State, Strategy, Chain) + Expanded <code>ADR-002</code> + 1-Page Quality Analysis + Phase 2 Prompt Log rows</td><td>Mohab</td><td><span class="badge badge-green">DONE</span> Committed in <code>docs/patterns/</code>, <code>docs/adr/</code>, <code>docs/quality-analysis.md</code></td></tr>
-    <tr><td>TDD Evidence (≥3 features) &amp; Domain Line Coverage ≥70%</td><td>Mohab / Sayed / Zeyad</td><td><span class="badge badge-green">3/4 READY</span> Mohab #2 &amp; #3 (84–88% cov) + Sayed #4 done; Zeyad #1 pending</td></tr>
-    <tr><td><code>AccountsWallet</code> (HC-4), <code>BillerCatalog</code>, <code>BillerIntegration</code> (v1 + isolated ElectroCo v2 CR diff) &amp; full <code>ArchitectureTests</code></td><td>Zeyad</td><td><span class="badge badge-amber">IN PROGRESS</span> Foundation/contracts merged; behaviors &amp; v2 CR pending merge</td></tr>
-    <tr><td>4 Dockerized Mock Servers, OpenAPI (≥20 endpoints), React UI, RabbitMQ Compose, 2-Cmd README, Deploy/Rollback Scripts</td><td>Youssef</td><td><span class="badge badge-amber">IN PROGRESS</span> Mock billers ready on branch; host/UI/deploy pending merge</td></tr>
-    <tr><td><code>Notifications</code> &amp; <code>Reconciliation</code> over RabbitMQ, CI ≥70% Gate + Main Auto-Deploy, 8/8 Hard Cases, 100 TPS Load Test, 8-Min Demo</td><td>Sayed</td><td><span class="badge badge-amber">IN PROGRESS</span> <code>SA-01</code> (Observer + HC-5) ready on branch; remaining tasks pending</td></tr>
+    <tr><td>TDD Evidence (≥3 features) &amp; Domain Line Coverage ≥70%</td><td>Mohab / Sayed / Zeyad</td><td><span class="badge badge-green">4/4 DONE</span> Mohab #2 &amp; #3 (84–88% cov) + Zeyad #1 + Sayed #4 all verified</td></tr>
+    <tr><td><code>AccountsWallet</code> (HC-4), <code>BillerCatalog</code>, <code>BillerIntegration</code> (v1 + isolated ElectroCo v2 CR diff) &amp; full <code>ArchitectureTests</code></td><td>Zeyad</td><td><span class="badge badge-blue">ZE-01..06 DONE</span> Wallet &amp; Catalog merged (PR #13); BillerIntegration &amp; v2 CR pending</td></tr>
+    <tr><td>4 Dockerized Mock Servers, OpenAPI (≥20 endpoints), React UI, RabbitMQ Compose, 2-Cmd README, Deploy/Rollback Scripts</td><td>Youssef</td><td><span class="badge badge-amber">IN PROGRESS</span> Mock billers active on branch; host/UI/deploy pending merge</td></tr>
+    <tr><td><code>Notifications</code> &amp; <code>Reconciliation</code> over RabbitMQ, CI ≥70% Gate + Main Auto-Deploy, 8/8 Hard Cases, 100 TPS Load Test, 8-Min Demo</td><td>Sayed</td><td><span class="badge badge-blue">SA-01/02 DONE</span> Observer (HC-5) &amp; Recon (HC-7) merged; Audit/RabbitMQ/CI/Load pending</td></tr>
     <tr><td>Final Report PDF compiled, visually audited, &amp; strictly ≤ 15 pages</td><td>Mohab</td><td><span class="badge badge-green">READY (15 pp)</span> Re-run <code>build_final_report.py</code> once pending team metrics merge</td></tr>
   </tbody>
 </table>
