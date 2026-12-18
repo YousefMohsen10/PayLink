@@ -7,6 +7,7 @@ using PayLink.Api.Integrations;
 using PayLink.Modules.AccountsWallet.Infrastructure.Persistence;
 using PayLink.Modules.AccountsWallet.Infrastructure.Security;
 using PayLink.Modules.BillerCatalog.Infrastructure.Persistence;
+using PayLink.Modules.BillerIntegration.Infrastructure.Persistence;
 using PayLink.Modules.PaymentProcessing.Infrastructure.Persistence;
 using PayLink.Modules.Reconciliation.Application.Contracts;
 using PayLink.Modules.Reconciliation.Infrastructure.Persistence;
@@ -18,6 +19,7 @@ var connectionString = builder.Configuration.GetConnectionString("PayLink")
 
 builder.Services.AddAccountsWalletModule(builder.Configuration, connectionString);
 builder.Services.AddBillerCatalogPersistence(connectionString);
+builder.Services.AddBillerIntegrationModule(builder.Configuration, connectionString);
 builder.Services.AddPaymentProcessingModule(connectionString);
 builder.Services.AddReconciliationPersistence(connectionString);
 builder.Services.AddScoped<IReconciliationPaymentGateway, PaymentProcessingReconciliationGateway>();
@@ -51,6 +53,7 @@ app.MapReconciliationEndpoints();
 app.MapAuthEndpoints();
 app.MapWalletsEndpoints();
 app.MapBillersEndpoints();
+app.MapBillerCallbacksEndpoints();
 
 app.Run();
 
