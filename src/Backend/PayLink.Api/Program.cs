@@ -3,12 +3,10 @@ using System.Net.Sockets;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using PayLink.Api;
 using PayLink.Api.Endpoints;
 using PayLink.Api.Integrations;
-using PayLink.BuildingBlocks.Application.Contracts.BillerIntegration;
 using PayLink.Modules.AccountsWallet.Application.Abstractions;
 using PayLink.Modules.AccountsWallet.Infrastructure.Persistence;
 using PayLink.Modules.AccountsWallet.Infrastructure.Persistence.Seed;
@@ -37,8 +35,7 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecu
 builder.Services.AddProblemDetails();
 builder.Services.AddAccountsWalletModule(builder.Configuration, connectionString);
 builder.Services.AddBillerCatalogPersistence(connectionString);
-builder.Services.AddBillerIntegrationPersistence(connectionString);
-builder.Services.TryAddScoped<IBillerGateway, UnconfiguredBillerGateway>();
+builder.Services.AddBillerIntegrationModule(builder.Configuration, connectionString);
 builder.Services.AddFeesCommissionsModule(connectionString);
 builder.Services.AddFraudChecksModule(connectionString);
 builder.Services.AddPaymentProcessingModule(connectionString);
@@ -166,6 +163,7 @@ app.MapPaymentsEndpoints();
 app.MapSupportEndpoints();
 app.MapFeesEndpoints();
 app.MapFraudEndpoints();
+app.MapBillerCallbacksEndpoints();
 
 app.Run();
 

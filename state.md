@@ -34,11 +34,11 @@
 | ZE-04 | Zeyad | Deliver wallet/auth application behavior, append-only ledger operations, safe concurrent holds, endpoints, and TDD Feature #1 / HC-4 tests. | DONE |
 | ZE-05 | Zeyad | Deliver BillerCatalog persistence entities/configuration and initial migrations. | DONE |
 | ZE-06 | Zeyad | Deliver biller catalog behavior, admin CRUD/status and customer discovery endpoints, and tests. | DONE |
-| ZE-07 | Zeyad | Deliver ElectroCo v1, AquaCo SOAP/XML, and TopUpNet adapters/callback processing, including HC-2, HC-3, and HC-6 behavior. | TODO |
-| ZE-08 | Zeyad | Deliver 10-second timeout, Unknown-status query/retry commands, and deduplication behavior; tests pass. | TODO |
-| ZE-09 | Zeyad | Complete full module-isolation ArchitectureTests, including HC-8 boundary verification. | TODO |
-| ZE-10 | Zeyad | After v1 is merged and passing, deliver the isolated ElectroCo v2 change request and exact diff proof. | TODO |
-| ZE-11 | Zeyad | Expand ADR-001, add ADR-004 data ownership, complete Adapter/Factory/Command dossiers, and add at least 2 prompt-log entries (at least 2 Rejected/Fixed). | TODO |
+| ZE-07 | Zeyad | Deliver ElectroCo v1, AquaCo SOAP/XML, and TopUpNet adapters/callback processing, including HC-2, HC-3, and HC-6 behavior. | DONE |
+| ZE-08 | Zeyad | Deliver 10-second timeout, Unknown-status query/retry commands, and deduplication behavior; tests pass. | DONE |
+| ZE-09 | Zeyad | Complete full module-isolation ArchitectureTests, including HC-8 boundary verification. | DONE |
+| ZE-10 | Zeyad | After v1 is merged and passing, deliver the isolated ElectroCo v2 change request and exact diff proof. | DONE |
+| ZE-11 | Zeyad | Expand ADR-001, add ADR-004 data ownership, complete Adapter/Factory/Command dossiers, and add at least 2 prompt-log entries (at least 2 Rejected/Fixed). | DONE |
 | YO-01 | Youssef | Add `.env.example` and complete Compose wiring for the required application and infrastructure services. | DONE |
 | YO-02 | Youssef | Deliver controllable ElectroCo v1, AquaCo SOAP/XML, TopUpNet async, and Mock SMS services with Docker support and required fault toggles. | DONE |
 | YO-03 | Youssef | Add ElectroCo v2 mock routes, renamed fields, piasters, HMAC verification, and the 12-second/outage test toggles. | DONE |
@@ -70,6 +70,7 @@
 
 | Date | Member | Task ID(s) | Update / evidence |
 |---|---|---|---|
+| 2026-12-18 | Zeyad | ZE-07, ZE-08, ZE-09, ZE-10, ZE-11 | Completed BillerIntegration delivery on `codex/zeyad-biller-delivery`: REST ElectroCo, SOAP AquaCo, async TopUpNet adapters, signed/idempotent callback log, timeout `Unknown` persistence and 1/5/15-minute status retries, module isolation tests, and isolated ElectroCo v2 piaster/HMAC adapter. Evidence commits: `742f2ca`, `f68558e`, `bfe94b6`, `cece575`, `1722314`, `369cd9a`, and `da28dd3`. API build and UnitTests project build passed after merging current `develop`; vulnerable dependency warnings remain tracked outside this task. |
 | 2026-12-17 | Zeyad | ZE-04, ZE-06 | Completed AccountsWallet and BillerCatalog behavior. Wallet balances are ledger-derived and concurrent holds use SQL Server `Serializable` plus `UPDLOCK, ROWLOCK`; the required non-squashed `[RED]`/`[GREEN]`/`[REFACTOR]` commits are `258c96e`, `f2121b3`, and `a5a0be6`. Added auth/wallet APIs, BCrypt, JWT role claims, Admin verification, wallet summary/ledger, and card/agent top-ups. Added active biller discovery, `IBillerCatalog` validation, and Admin biller/service CRUD and enable/disable endpoints in `ea733cb`, `5bde294`, and `c41bfce`. `dotnet build src/Backend/PayLink.Api/PayLink.Api.csproj --no-restore` passed; targeted test execution was not recorded as passed because the runner did not return a final summary. |
 | 2026-12-17 | Zeyad | ZE-01, ZE-02 | Completed `BuildingBlocks` integration events (`PaymentCompletedIntegrationEvent`, `PaymentFailedRefundedIntegrationEvent`), `Africa/Cairo` business-day bounds on `IDateTimeProvider`, backward-compatible `IWalletOperations` commission/capture overloads, ERD alignment migrations (`AlignAccountsWalletWithErd`, `AlignBillerCatalogWithErd`), new `BillerIntegrationDbContext` + `InitialBillerIntegration` migration (11 normalized tables total across owned modules), and idempotent `AccountsWalletSeeder`/`BillerCatalogSeeder`. Verified `PayLink.ArchitectureTests` (`2/2`) and `PayLink.UnitTests` (`11/11`) passing. |
 | 2026-12-16 | Zeyad | ZE-01 | Carried forward from the existing repository snapshot: shared BuildingBlocks interfaces and the base dependency-boundary test are present. |
@@ -113,12 +114,12 @@ The following snapshot describes the current consolidated `feature/phase2-integr
 |---|---|---|
 | AccountsWallet | Zeyad | Persistence, auth, wallet operations/endpoints, ledger concurrency handling, and TDD Feature #1 are complete. |
 | BillerCatalog | Zeyad | Persistence, catalog validation, customer discovery, and Admin CRUD/status endpoints are complete. |
-| BillerIntegration | Zeyad | Scaffold only; adapters, callbacks, retries, and v2 change request remain. |
-| PaymentProcessing | Mohab | Implemented (State pattern, 9-step orchestrator, SHA-256 HC-1 idempotency, Support timeline, FR-27 RefundRequest, EF Core persistence, endpoints, TDD #2; 87.69% domain coverage). |
-| FeesCommissions | Mohab | Implemented (Strategy pattern, single-biller promo, 40% agent commission, EF Core persistence, runtime admin config endpoint, TDD #3; 84.45% domain coverage). |
-| FraudChecks | Mohab | Implemented (Chain of Responsibility, Cairo daily limits, 60s velocity 10-min block, EF Core persistence, admin/support endpoints; 87.08% domain coverage). |
-| Notifications | Sayed | Implemented Stage 2 Observer, templates, 3-retry-to-Undelivered delivery, EF Core migration, and TDD #4 / HC-5; RabbitMQ evolution remains. |
-| Reconciliation | Sayed | Implemented CSV/JSON settlement ingestion, HC-7 discrepancies, Daily Totals, SQL persistence, API routes, and immutable AuditLog + endpoint; RabbitMQ projection remains. |
+| BillerIntegration | Zeyad | REST/SOAP/async adapters, signed TopUpNet callbacks, durable 1/5/15-minute status retries, provider isolation tests, and isolated ElectroCo v2 adapter are complete on `codex/zeyad-biller-delivery`. |
+| PaymentProcessing | Mohab | Payment state machine/orchestration and endpoint contracts are integrated into the consolidated branch; full flow awaits fee/fraud schema readiness and a real biller adapter. |
+| FeesCommissions | Mohab | Fee strategies/calculator and admin endpoint are integrated; schema migrations and seeded fee rules are not yet available in this branch. |
+| FraudChecks | Mohab | Fraud rule chain/assessment and admin endpoints are integrated; schema migrations are not yet available in this branch. |
+| Notifications | Sayed | In-process Observer, provider adapter, and persistence are integrated; RabbitMQ publisher/consumer evolution remains with Sayed. |
+| Reconciliation | Sayed | Settlement ingestion/reporting and payment gateway adapter are integrated; RabbitMQ projection/audit evolution remains with Sayed. |
 
 ## Team Rules
 

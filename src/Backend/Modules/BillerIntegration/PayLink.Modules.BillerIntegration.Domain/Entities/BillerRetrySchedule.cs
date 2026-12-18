@@ -31,6 +31,18 @@ public sealed class BillerRetrySchedule
     public BillerRetryOutcome Outcome { get; private set; }
     public string? ErrorMessage { get; private set; }
     public BillerTransaction BillerTransaction { get; private set; } = null!;
+
+    public void Complete(BillerRetryOutcome outcome, DateTime executedAtUtc, string? errorMessage = null)
+    {
+        if (Outcome != BillerRetryOutcome.Pending)
+        {
+            throw new InvalidOperationException("A retry schedule can only be completed once.");
+        }
+
+        Outcome = outcome;
+        ExecutedAtUtc = executedAtUtc;
+        ErrorMessage = string.IsNullOrWhiteSpace(errorMessage) ? null : errorMessage.Trim();
+    }
 }
 
 public enum BillerRetryOutcome { Pending, Completed, Failed, StillUnknown, Cancelled }

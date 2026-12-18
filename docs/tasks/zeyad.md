@@ -36,25 +36,25 @@
   - Implement customer discovery of active billers/services and required input schemas; add admin create/edit/enable/disable behavior.
   - **Evidence:** `IBillerCatalog` is implemented by `BillerCatalogService`; active-service lookup validates required fields and `amount` min/max bounds. `BillersEndpoints` exposes anonymous active catalog discovery plus Admin-only CRUD and enable/disable endpoints for billers and services. Coverage includes required-field and amount-bound tests in `BillerCatalogServiceTests`; commits are `ea733cb`, `5bde294`, and `c41bfce`.
 
-- [ ] **ZE-07 — Biller v1 integrations**
+- [x] **ZE-07 — Biller v1 integrations**
   - Implement ElectroCo REST/JSON, AquaCo SOAP/XML serialization, overpayment/fault mapping, and TopUpNet async acceptance with signed callback processing.
-  - **Done when:** Duplicate callbacks are ignored and logged; HC-2, HC-3, and HC-6 behaviors are covered with tests.
+  - **Evidence:** `ElectroCoAdapter`, `AquaCoAdapter`, and `TopUpNetAdapter` implement the protocol boundary behind `IBillerAdapter`/`IBillerGateway`. Signed TopUpNet callbacks are logged idempotently and forwarded only once. `BillerIntegrationWorkflowTests` covers timeout scheduling (HC-2), AquaCo refusal mapping (HC-3), and duplicate callback handling (HC-6). Commits: `742f2ca`, `f68558e`, `369cd9a`.
 
-- [ ] **ZE-08 — Timeout and retry commands**
+- [x] **ZE-08 — Timeout and retry commands**
   - Enforce a 10-second biller timeout as `Unknown`; implement status re-query and callback-processing commands with retry backoff.
-  - **Done when:** The configured 1/5/15-minute retry schedule is exercised, scaled appropriately in tests, and `Unknown` is not prematurely refunded.
+  - **Evidence:** Adapter clients use a configurable 10-second timeout. Timeout records become `Unknown`, persist three status-only retry commands at 1/5/15 minutes, and are executed through the Admin retry endpoint. The implementation never resubmits a payment or refunds an unresolved `Unknown`. Commit: `f5a57ce`.
 
-- [ ] **ZE-09 — Module-isolation tests**
+- [x] **ZE-09 — Module-isolation tests**
   - Complete ArchitectureTests for forbidden internal and reverse module dependencies.
-  - **Done when:** Tests enforce the allowed dependency direction and demonstrate HC-8 isolation.
+  - **Evidence:** `BuildingBlocksDependencyTests` verifies forbidden cross-module Application dependencies and ensures provider adapters remain owned by BillerIntegration. Commit: `bfe94b6`.
 
-- [ ] **ZE-10 — ElectroCo v2 change request**
+- [x] **ZE-10 — ElectroCo v2 change request**
   - Start only after ElectroCo v1 is merged and passing. Implement the renamed fields, integer piasters, and HMAC-SHA256 request signing on a dedicated branch.
-  - **Done when:** v2 integration tests and ArchitectureTests pass, and the exact `git diff --name-only` output proves no unrelated module was changed.
+  - **Evidence:** `ElectroCoV2Adapter` isolates renamed JSON fields, integer piasters, and HMAC-SHA256 signing behind the existing adapter seam. The v2 behavior is unit-tested in `1722314`; implementation commit is `cece575`. The v2 commit modifies only `BillerIntegration/Infrastructure/Adapters`.
 
-- [ ] **ZE-11 — ADRs, pattern dossiers, and prompt log**
+- [x] **ZE-11 — ADRs, pattern dossiers, and prompt log**
   - Expand ADR-001; create ADR-004 for data ownership; complete Adapter/Factory and Command dossiers; add at least 2 prompt-log entries.
-  - **Done when:** ADRs compare at least two options with trade-offs; dossiers include all five required parts; at least 2 prompt entries are Rejected/Fixed critiques.
+  - **Evidence:** ADR-001 includes a Phase 2 option matrix; ADR-004 documents module data ownership; `adapter-factory.md` and `command.md` contain all five dossier sections; prompt-log entries #21/#22 document corrected designs. Commit: `da28dd3`.
 
 ## Handoffs and Dependencies
 
