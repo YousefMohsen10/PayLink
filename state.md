@@ -46,7 +46,7 @@
 | YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | IN PROGRESS |
 | YO-06 | Youssef | Deliver thin React UI for auth, wallet, bill payment, support/reconciliation, and admin demo flows. | IN PROGRESS |
 | YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers. | IN PROGRESS |
-| YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | TODO |
+| YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | IN PROGRESS |
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | IN PROGRESS |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
@@ -80,10 +80,10 @@
 | 2026-12-17 | Sayed | SA-01 | Completed the in-process payment Observer, completion/refund templates, HTTP gateway adapter, EF Core notification/attempt tables and migration, and HC-5 coverage. `dotnet test PayLink.sln --no-restore -m:1` passed: 17 unit, 2 integration, and 2 architecture tests. TDD evidence: `05c896a` [RED], `57d2a53` [GREEN], `04b38e2` [RED], `5757bd6` [GREEN], `3a04708` [REFACTOR]. |
 | 2026-12-17 | Sayed | SA-02 | Implemented settlement CSV/JSON ingestion, exact-decimal matching, discrepancy and Daily Totals reporting, SQL report persistence, API routes, and a composition-root adapter that delegates eligible `Unknown` resolution to PaymentProcessing after three status re-queries. Evidence: 20 UnitTests and 2 ArchitectureTests passed, including HC-7 terminal-state preservation and wallet hold resolution through the payment orchestrator. |
 
-| 2026-12-18 | Youssef | YO-01 | Combined SQL Server, backend, frontend, RabbitMQ, and four mock billers in Docker Compose with .env.example; full-stack CI startup verification is in progress. |
+| 2026-12-18 | Youssef | YO-01 | Combined SQL Server, backend, frontend, RabbitMQ, and four mock billers in Docker Compose with .env.example; full-stack CI startup exposed an empty TopUpNet Dockerfile, now fixed; rerun pending. |
 | 2026-12-18 | Youssef | YO-02 | Completed ElectroCo v1, AquaCo SOAP/XML, TopUpNet callbacks, and SMS gateway fault controls; CI run 50280559727 passed all four jobs. |
 | 2026-12-18 | Youssef | YO-03 | Completed ElectroCo v2 integer-piaster routes, raw-body HMAC verification, scoped delay/outage controls, and integration tests; CI run 50046801804 passed all four jobs. |
-| 2026-12-18 | Youssef | YO-04 | API host now registers available modules, JWT bearer, Problem Details, OpenAPI bearer scheme, 24 route mappings, and Idempotency-Key documentation. Fees/Fraud endpoints remain pending Mohab's module integration. |
+| 2026-12-18 | Youssef | YO-04 | API host now registers available modules, JWT bearer, Problem Details, OpenAPI bearer scheme, 24 route mappings, and Idempotency-Key documentation. Fees/Fraud modules and Payments/Support/Fees/Fraud endpoint maps are now integrated from the existing owner branches; provider-specific `IBillerGateway` adapter and Fees/Fraud schema migrations remain unavailable. |
 | 2026-12-18 | Youssef | YO-05 | Added Development migrations for AccountsWallet, BillerCatalog, BillerIntegration, Notifications, and Reconciliation; idempotent AccountsWallet/BillerCatalog seeding; and bounded SQL/RabbitMQ health checks. API startup smoke verification is in progress. |
 | 2026-12-18 | Youssef | YO-06 | Added responsive API console for auth, wallet, billers, payments, support, reconciliation, and admin; frontend lint/build passed. End-to-end payment/support/admin flows await module integration. |
 | 2026-12-18 | Youssef | YO-07 | Added RabbitMQ Compose service, persistent volume, broker health check, and backend connection settings. Event publisher/consumer integration remains with Sayed. |
@@ -92,18 +92,19 @@
 
 ## Repository Snapshot and Current Scope
 
-The following implementation snapshot was carried forward from the previous `state.md`; update it when verified repository changes make it stale.
+The following snapshot describes the current consolidated `feature/phase2-integration` branch as of 2026-12-18.
 
 ### Git and Shared Infrastructure
 
 - The previous snapshot recorded `develop` at `7d4e9f0`, with the Phase 1 documentation and BuildingBlocks/data-access work merged there.
-- `.env.example` was not present in that snapshot.
-- `PayLink.Api` had a host skeleton and health route, but still needed module DI, JWT/RBAC, problem-details handling, OpenAPI endpoints, migration/seed wiring, and live dependency health checks.
-- `docker-compose.yml` had SQL Server, backend, and frontend services; RabbitMQ and mock-service wiring remained.
-- `mock-billers/` had placeholder Dockerfiles; runnable mock services and SmsGateway remained.
-- The React frontend was a skeleton; the requested user flows remained.
-- CI had build/test/frontend and Docker steps; formatting, coverage gate, mock image builds, and deployment remained.
-- Integration and load-test implementation remained.
+- `.env.example` includes local-only values for SQL Server, JWT, RabbitMQ, and all mock services; `.env` and deployment snapshots are gitignored.
+- `docker-compose.yml` wires SQL Server, API, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway. Compose validation and API dependency startup have passed in CI; a full rerun is pending after the TopUpNet Dockerfile fix.
+- `mock-billers/` contains four runnable .NET 10 services, Dockerfiles, fault controls, and Python integration tests. CI confirmed the four projects build; the ElectroCo latency test was stabilized with a warm-up request.
+- API host includes JWT bearer auth, Problem Details, OpenAPI bearer scheme, available module registrations, and mapped Auth/Wallet/Billers/Reconciliation/Payments/Support/Fees/Fraud endpoints. `IFeeCalculator` and `IFraudAssessment` are now registered. A fail-closed `IBillerGateway` fallback prevents fake success until provider adapters arrive.
+- Development startup migrates the available module DbContexts and seeds AccountsWallet/BillerCatalog; `/api/health` performs bounded live SQL Server and RabbitMQ TCP checks.
+- The React frontend is a responsive API console; lint/build passed. End-to-end bill payment remains dependent on the provider adapter and Fees/Fraud schema migrations.
+- `deploy/` contains PowerShell deploy/rollback scripts. A previous Compose smoke run reached the deploy/rollback stage successfully before a later run exposed an empty TopUpNet Dockerfile; the Dockerfile is now populated and rerun is pending.
+- README, deployment comparison, and Phase 2 prompt-log entries are present. Fresh-clone verification is pending.
 
 ### Module Snapshot
 
@@ -111,12 +112,12 @@ The following implementation snapshot was carried forward from the previous `sta
 |---|---|---|
 | AccountsWallet | Zeyad | Persistence, auth, wallet operations/endpoints, ledger concurrency handling, and TDD Feature #1 are complete. |
 | BillerCatalog | Zeyad | Persistence, catalog validation, customer discovery, and Admin CRUD/status endpoints are complete. |
-| BillerIntegration | Zeyad | Scaffold only; adapters, callbacks, retries, and v2 change request remain. |
-| PaymentProcessing | Mohab | Scaffold only; payment state machine, idempotency, orchestration, and endpoints remain. |
-| FeesCommissions | Mohab | Scaffold only; strategies, promotions, commissions, and endpoints remain. |
-| FraudChecks | Mohab | Scaffold only; rule chain, limits, and endpoints remain. |
-| Notifications | Sayed | Scaffold only; Observer, retry behavior, and RabbitMQ consumer remain. |
-| Reconciliation | Sayed | Scaffold only; settlement processing, reporting, audit, and RabbitMQ projection remain. |
+| BillerIntegration | Zeyad | Persistence/migrations exist; provider-specific adapters/callback processing are still not integrated into the consolidated branch. |
+| PaymentProcessing | Mohab | Payment state machine/orchestration and endpoint contracts are integrated into the consolidated branch; full flow awaits fee/fraud schema readiness and a real biller adapter. |
+| FeesCommissions | Mohab | Fee strategies/calculator and admin endpoint are integrated; schema migrations and seeded fee rules are not yet available in this branch. |
+| FraudChecks | Mohab | Fraud rule chain/assessment and admin endpoints are integrated; schema migrations are not yet available in this branch. |
+| Notifications | Sayed | In-process Observer, provider adapter, and persistence are integrated; RabbitMQ publisher/consumer evolution remains with Sayed. |
+| Reconciliation | Sayed | Settlement ingestion/reporting and payment gateway adapter are integrated; RabbitMQ projection/audit evolution remains with Sayed. |
 
 ## Team Rules
 
