@@ -13,11 +13,13 @@
 
 ## Tasks
 
-- [ ] **SA-01 — Notifications Observer and TDD Feature #4**
+- [x] **SA-01 — Notifications Observer and TDD Feature #4**
+  - Status: DONE
   - Implement the in-process Observer, event templates, delivery attempts, and at most 3 retries ending in `Undelivered`.
   - **Done when:** Notification provider failure never reverses payment completion; retry attempts are recorded; HC-5 passes; separate `[RED]`, `[GREEN]`, `[REFACTOR]` commits are visible.
 
-- [ ] **SA-02 — Reconciliation and reports**
+- [x] **SA-02 — Reconciliation and reports**
+  - Status: DONE
   - Ingest settlement CSV/JSON, match reference and exact decimal amount, resolve eligible `Unknown` payments, flag discrepancies, and provide Daily Totals.
   - **Done when:** A settled payment marked failed by PayLink is flagged for review (HC-7); terminal states are not improperly mutated; report totals are tested.
 

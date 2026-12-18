@@ -19,6 +19,49 @@ public sealed class EfPaymentRepository(PaymentProcessingDbContext dbContext) : 
             .FirstOrDefaultAsync(p => p.PaymentReference == normalized, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Payment>> GetForReconciliationAsync(
+        DateTimeOffset startUtc,
+        DateTimeOffset endUtcExclusive,
+        string? billerCode,
+        CancellationToken cancellationToken = default)
+    {
+        if (startUtc.Offset != TimeSpan.Zero || endUtcExclusive.Offset != TimeSpan.Zero || endUtcExclusive <= startUtc)
+            throw new ArgumentException("Reconciliation query bounds must be a valid UTC interval.");
+
+        var query = dbContext.Payments.AsNoTracking()
+            .Where(payment => payment.CreatedAtUtc >= startUtc && payment.CreatedAtUtc < endUtcExclusive);
+        if (!string.IsNullOrWhiteSpace(billerCode))
+        {
+            var normalizedBiller = billerCode.Trim().ToUpperInvariant();
+            query = query.Where(payment => payment.BillerCode == normalizedBiller);
+        }
+
+        return await query.OrderBy(payment => payment.PaymentReference).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Payment>> GetByReferencesAsync(
+        IReadOnlyCollection<string> paymentReferences,
+        string billerCode,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(paymentReferences);
+        ArgumentException.ThrowIfNullOrWhiteSpace(billerCode);
+        if (paymentReferences.Count == 0) return [];
+
+        var normalizedReferences = paymentReferences.Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var normalizedBiller = billerCode.Trim().ToUpperInvariant();
+        var matches = new List<Payment>();
+        foreach (var batch in normalizedReferences.Chunk(1000))
+        {
+            var batchMatches = await dbContext.Payments.AsNoTracking()
+                .Where(payment => payment.BillerCode == normalizedBiller && batch.Contains(payment.PaymentReference))
+                .ToListAsync(cancellationToken);
+            matches.AddRange(batchMatches);
+        }
+        return matches.OrderBy(payment => payment.PaymentReference, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
     public async Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken = default) =>
         await dbContext.Payments.AddAsync(payment, cancellationToken);
 

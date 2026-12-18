@@ -8,4 +8,8 @@ namespace PayLink.BuildingBlocks.Infrastructure.Time;
 public sealed class SystemDateTimeProvider : IDateTimeProvider
 {
     public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+
+    public DateTimeOffset CairoTodayStartUtc => CairoBusinessDay.GetTodayBoundsUtc(UtcNow).StartUtc;
+
+    public DateTimeOffset CairoTodayEndUtc => CairoBusinessDay.GetTodayBoundsUtc(UtcNow).EndUtcExclusive;
 }

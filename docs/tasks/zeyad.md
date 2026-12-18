@@ -15,27 +15,26 @@
 
 - [x] **ZE-01 — Shared BuildingBlocks contracts**
   - Define cross-module interfaces and the base dependency-boundary test.
-  - **Evidence carried forward:** Existing repository snapshot records the shared contracts and base test as present. Re-check against the branch before extending or changing the contracts.
+  - **Evidence:** Shared contracts (`IWalletOperations` including backward-compatible commission/capture overloads, `IBillerCatalog`, `IBillerGateway`, `IFeeCalculator`, `IFraudAssessment`, `IAuditLogger`, `IIntegrationEventPublisher`, `PaymentCompletedIntegrationEvent`, `PaymentFailedRefundedIntegrationEvent`, `IDateTimeProvider` with `CairoBusinessDay` bounds) and `BuildingBlocksDependencyTests` pass (`2/2`).
 
-- [ ] **ZE-02 — SQL Server schema and migrations**  
-  **Status: IN PROGRESS**
-  - Complete `PayLinkDbContext`, versioned migrations, and seed data for at least 10 normalized tables.
-  - **Done when:** Schema matches the ERD; monetary values use `DECIMAL(18,2)`, timestamps use UTC `DATETIME2`, wallet concurrency uses `ROWVERSION`, and account/idempotency uniqueness is enforced. Existing initial migrations are partial progress.
+- [x] **ZE-02 — SQL Server schema and migrations**
+  - Complete module EF Core DbContexts (`AccountsWalletDbContext`, `BillerCatalogDbContext`, `BillerIntegrationDbContext`), versioned migrations, and idempotent seeders for 11 normalized tables (`Accounts`, `AgentProfiles`, `Wallets`, `WalletHolds`, `LedgerEntries`, `Billers`, `BillerServices`, `BillerRequiredFields`, `BillerTransactions`, `BillerCallbackLogs`, `BillerRetrySchedules`).
+  - **Evidence:** `AlignAccountsWalletWithErd`, `AlignBillerCatalogWithErd`, and `InitialBillerIntegration` migrations generated; `DECIMAL(18,2)`, UTC `datetime2`, `ROWVERSION` on `Wallets`, unique indexes (`Email`, `PhoneNumber`, `AgentCode`, `AccountId`, `LedgerEntries.Reference`, `BillerCode`, `BillerTransactions.PaymentReference`, filtered `[IsDuplicate] = 0` callbacks), and `AccountsWalletSeeder`/`BillerCatalogSeeder` verified by `PayLink.UnitTests` (`11/11` passing). Note: `IdempotencyRecords` (`UNIQUE(AccountId, IdempotencyKey)`) is owned by `PaymentProcessing`, and `PayLink.Api` startup migration/seed execution is wired under `YO-05`.
 
 - [x] **ZE-03 — AccountsWallet persistence foundation**
   - **Evidence carried forward:** Existing snapshot records persistence entities, configurations, initial migration, and module registration.
 
-- [ ] **ZE-04 — Wallet/account behavior and TDD Feature #1**
+- [x] **ZE-04 — Wallet/account behavior and TDD Feature #1**
   - Implement registration, BCrypt password hashing, account tiers, wallet summary/ledger, simulated top-ups, and wallet operations.
   - Derive balances from append-only ledger entries; do not add mutable balance columns to `Wallets`.
-  - **Done when:** Concurrent holds cannot overspend (HC-4), tests cover ledger-derived balances and concurrency, and separate `[RED]`, `[GREEN]`, `[REFACTOR]` commits are visible.
+  - **Evidence:** Registration creates `Basic` accounts and wallets, BCrypt password hashing and JWT role claims are registered, and the account verification, wallet summary, paginated ledger, card top-up, and agent cash top-up endpoints are mapped. Ledger balances are computed with SQL `SUM`; wallet mutations run in a SQL Server `Serializable` transaction with `UPDLOCK, ROWLOCK`. HC-4 and ledger tests are in `WalletLedgerAndHoldTests`. The required non-squashed TDD history is `258c96e` (`[RED]`), `f2121b3` (`[GREEN]`), and `a5a0be6` (`[REFACTOR]`).
 
 - [x] **ZE-05 — BillerCatalog persistence foundation**
   - **Evidence carried forward:** Existing snapshot records persistence entities, configurations, initial migration, and module registration.
 
-- [ ] **ZE-06 — BillerCatalog behavior**
+- [x] **ZE-06 — BillerCatalog behavior**
   - Implement customer discovery of active billers/services and required input schemas; add admin create/edit/enable/disable behavior.
-  - **Done when:** Endpoints enforce role access and validate configured amount bounds and required fields with tests.
+  - **Evidence:** `IBillerCatalog` is implemented by `BillerCatalogService`; active-service lookup validates required fields and `amount` min/max bounds. `BillersEndpoints` exposes anonymous active catalog discovery plus Admin-only CRUD and enable/disable endpoints for billers and services. Coverage includes required-field and amount-bound tests in `BillerCatalogServiceTests`; commits are `ea733cb`, `5bde294`, and `c41bfce`.
 
 - [ ] **ZE-07 — Biller v1 integrations**
   - Implement ElectroCo REST/JSON, AquaCo SOAP/XML serialization, overpayment/fault mapping, and TopUpNet async acceptance with signed callback processing.

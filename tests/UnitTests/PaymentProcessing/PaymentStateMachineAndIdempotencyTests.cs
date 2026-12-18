@@ -255,6 +255,18 @@ public sealed class PaymentStateMachineAndIdempotencyTests
         public Task<Payment?> GetByReferenceAsync(string paymentReference, CancellationToken cancellationToken = default)
             => Task.FromResult(Payments.FirstOrDefault(p => string.Equals(p.PaymentReference, paymentReference, StringComparison.OrdinalIgnoreCase)));
 
+        public Task<IReadOnlyList<Payment>> GetForReconciliationAsync(DateTimeOffset startUtc, DateTimeOffset endUtcExclusive, string? billerCode, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Payment>>(Payments
+                .Where(p => p.CreatedAtUtc >= startUtc && p.CreatedAtUtc < endUtcExclusive && (string.IsNullOrWhiteSpace(billerCode) || string.Equals(p.BillerCode, billerCode.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(p => p.PaymentReference)
+                .ToList());
+
+        public Task<IReadOnlyList<Payment>> GetByReferencesAsync(IReadOnlyCollection<string> paymentReferences, string billerCode, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Payment>>(Payments
+                .Where(p => string.Equals(p.BillerCode, billerCode.Trim(), StringComparison.OrdinalIgnoreCase) && paymentReferences.Contains(p.PaymentReference, StringComparer.OrdinalIgnoreCase))
+                .OrderBy(p => p.PaymentReference, StringComparer.OrdinalIgnoreCase)
+                .ToList());
+
         public Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken = default)
         {
             Payments.Add(payment);

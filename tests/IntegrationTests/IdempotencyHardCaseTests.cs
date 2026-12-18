@@ -227,6 +227,16 @@ public sealed class IdempotencyHardCaseTests
 
         public Task<Payment?> GetByIdAsync(Guid paymentId, CancellationToken cancellationToken = default) => Task.FromResult(_payments.FirstOrDefault(p => p.PaymentId == paymentId));
         public Task<Payment?> GetByReferenceAsync(string paymentReference, CancellationToken cancellationToken = default) => Task.FromResult(_payments.FirstOrDefault(p => p.PaymentReference == paymentReference));
+        public Task<IReadOnlyList<Payment>> GetForReconciliationAsync(DateTimeOffset startUtc, DateTimeOffset endUtcExclusive, string? billerCode, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Payment>>(_payments
+                .Where(p => p.CreatedAtUtc >= startUtc && p.CreatedAtUtc < endUtcExclusive && (string.IsNullOrWhiteSpace(billerCode) || string.Equals(p.BillerCode, billerCode.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(p => p.PaymentReference)
+                .ToList());
+        public Task<IReadOnlyList<Payment>> GetByReferencesAsync(IReadOnlyCollection<string> paymentReferences, string billerCode, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Payment>>(_payments
+                .Where(p => string.Equals(p.BillerCode, billerCode.Trim(), StringComparison.OrdinalIgnoreCase) && paymentReferences.Contains(p.PaymentReference, StringComparer.OrdinalIgnoreCase))
+                .OrderBy(p => p.PaymentReference, StringComparer.OrdinalIgnoreCase)
+                .ToList());
         public Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken = default) { _payments.Add(payment); return Task.CompletedTask; }
         public Task<IdempotencyRecord?> GetIdempotencyRecordAsync(Guid accountId, string idempotencyKey, CancellationToken cancellationToken = default) => Task.FromResult(_records.FirstOrDefault(r => r.AccountId == accountId && r.IdempotencyKey == idempotencyKey));
         public Task AddIdempotencyRecordAsync(IdempotencyRecord record, CancellationToken cancellationToken = default) { _records.Add(record); return Task.CompletedTask; }

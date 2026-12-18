@@ -6,4 +6,8 @@ namespace PayLink.BuildingBlocks.Application.Contracts.Time;
 public interface IDateTimeProvider
 {
     DateTimeOffset UtcNow { get; }
+
+    DateTimeOffset CairoTodayStartUtc => CairoBusinessDay.GetTodayBoundsUtc(UtcNow).StartUtc;
+
+    DateTimeOffset CairoTodayEndUtc => CairoBusinessDay.GetTodayBoundsUtc(UtcNow).EndUtcExclusive;
 }

@@ -28,6 +28,11 @@ namespace PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AdapterKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("BillerCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -40,6 +45,11 @@ namespace PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("IntegrationType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -76,6 +86,11 @@ namespace PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BillerServiceId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -91,6 +106,10 @@ namespace PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsRequired")
                         .HasColumnType("bit");
+
+                    b.Property<string>("ValidationRegex")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.HasKey("BillerRequiredFieldId");
 
@@ -108,6 +127,13 @@ namespace PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("BillerId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<decimal>("MaximumAmount")
                         .HasPrecision(18, 2)
@@ -131,6 +157,9 @@ namespace PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
+
+                    b.Property<bool>("SupportsInquiry")
+                        .HasColumnType("bit");
 
                     b.HasKey("BillerServiceId");
 
