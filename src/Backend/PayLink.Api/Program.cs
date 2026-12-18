@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using PayLink.Api;
 using PayLink.Api.Endpoints;
 using PayLink.Api.Integrations;
+using PayLink.BuildingBlocks.Application.Contracts.BillerIntegration;
 using PayLink.Modules.AccountsWallet.Application.Abstractions;
 using PayLink.Modules.AccountsWallet.Infrastructure.Persistence;
 using PayLink.Modules.AccountsWallet.Infrastructure.Persistence.Seed;
