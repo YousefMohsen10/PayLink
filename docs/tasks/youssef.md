@@ -14,6 +14,7 @@
 ## Tasks
 
 - [ ] **YO-01 — Environment and Compose foundation**
+  - Status: IN PROGRESS — SQL Server, backend, frontend, four mock billers, and RabbitMQ are wired in separate feature branches; CI validates Compose configuration. Full container startup verification remains.
   - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
   - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
 
@@ -28,18 +29,22 @@
   - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
 
 - [ ] **YO-04 — API host and OpenAPI**
+  - Status: BLOCKED — The current integration branch contains scaffold-only PaymentProcessing, FeesCommissions, FraudChecks, and Notifications projects. Their implementations and endpoint contracts are on teammate branches and must be integrated before the API host can register all modules and expose 20 working endpoints. No teammate branch was modified.
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
 - [ ] **YO-05 — Startup and health**
+  - Status: IN PROGRESS — Added Development-mode migrations for the available AccountsWallet and BillerCatalog contexts, plus live SQL Server and RabbitMQ management health checks. Seed data and remaining module migrations must be integrated with the database/module owners.
   - Configure development migration/seed behavior and live dependency health checks.
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [ ] **YO-06 — Thin React UI**
+  - Status: IN PROGRESS — Replaced the welcome screen with a responsive API-driven operations console covering auth, wallet, billers, payments, support, reconciliation, and admin actions. The end-to-end demo remains dependent on API module integration and a running backend.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
 - [ ] **YO-07 — RabbitMQ Compose wiring**
+  - Status: IN PROGRESS — Added the RabbitMQ management container, persistent volume, broker health check, and backend connection environment settings. Publisher/consumer wiring remains with the Notifications integration handoff.
   - Add RabbitMQ and its management configuration; coordinate credentials/connection settings with Sayed.
   - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
 
@@ -49,6 +54,7 @@
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
 - [ ] **YO-09 — README, deployment comparison, and prompt log**
+  - Status: IN PROGRESS — Rewrote the README for the Phase 2 stack, added a two-command clean-clone walkthrough and deployment comparison, and recorded two Phase 2 prompt-log entries. Fresh-clone execution remains to be verified.
   - Status: IN PROGRESS — Rewrote the README for the Phase 2 stack, added a two-command clean-clone walkthrough and deployment comparison, and recorded two Phase 2 prompt-log entries. Fresh-clone execution remains to be verified.
   - Document clean-clone startup in exactly two commands; compare local Compose, cloud VM, and managed containers by cost, scaling, and risk; add at least 2 Phase 2 prompt-log entries.
   - **Done when:** A fresh-clone walkthrough succeeds, the comparison is one page, and at least 1 prompt entry is Rejected/Fixed.
