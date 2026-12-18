@@ -44,6 +44,7 @@
   - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
 
 - [ ] **YO-08 — Local deploy and rollback**
+  - Status: IN PROGRESS — Added local deployment and rollback scripts with image snapshots and API health verification; end-to-end execution remains pending.
   - Implement `deploy/deploy-local.ps1` and `deploy/rollback.ps1`; tag/retain the previous image, deploy the new stack, and restore on rollback.
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
