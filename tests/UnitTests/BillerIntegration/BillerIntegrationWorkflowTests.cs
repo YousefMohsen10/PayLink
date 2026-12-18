@@ -64,6 +64,18 @@ public sealed class BillerIntegrationWorkflowTests
         Assert.True(handler.Request!.Headers.Contains("X-ElectroCo-Signature"));
     }
 
+    [Fact]
+    public async Task AquaCo_soap_refusal_maps_to_definitive_failed_outcome_HC3()
+    {
+        const string soap = "<Envelope><Body><PayResponse><Status>rejected</Status><Reference>AQ-9</Reference><Message>Overpayment</Message></PayResponse></Body></Envelope>";
+        var adapter = new AquaCoAdapter(new HttpClient(new RecordingHandler(soap)) { BaseAddress = new Uri("https://aquaco.test") });
+
+        var result = await adapter.PayAsync(new BillerPaymentRequest("AQUACO", "WATER-BILL", "PLK-AQ", 120m, new Dictionary<string, string> { ["accountNumber"] = "ACC-1" }));
+
+        Assert.Equal(BillerPaymentStatus.Failed, result.Status);
+        Assert.Equal("AQ-9", result.BillerReference);
+    }
+
     private sealed class FixedClock : IDateTimeProvider
     {
         public DateTimeOffset UtcNow => Now;
