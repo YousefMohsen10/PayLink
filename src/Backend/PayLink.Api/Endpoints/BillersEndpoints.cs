@@ -45,34 +45,34 @@ public static class BillersEndpoints
         => RunForAdminAsync(context, async () => Results.Ok(await admin.GetBillersAsync(cancellationToken)));
 
     public static Task<IResult> CreateBillerAsync(HttpContext context, CreateBillerCommand command, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Created("/api/admin/billers", await admin.CreateBillerAsync(command, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Created("/api/admin/billers", await admin.CreateBillerAsync(command, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> UpdateBillerAsync(Guid id, HttpContext context, UpdateBillerCommand command, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Ok(await admin.UpdateBillerAsync(id, command, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Ok(await admin.UpdateBillerAsync(id, command, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> EnableBillerAsync(Guid id, HttpContext context, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetBillerEnabledAsync(id, true, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetBillerEnabledAsync(id, true, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> DisableBillerAsync(Guid id, HttpContext context, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetBillerEnabledAsync(id, false, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetBillerEnabledAsync(id, false, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> DeleteBillerAsync(Guid id, HttpContext context, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => { await admin.DeleteBillerAsync(id, cancellationToken); return Results.NoContent(); });
+        => RunForAdminAsync(context, async () => { await admin.DeleteBillerAsync(id, cancellationToken, AuthEndpoints.ResolveAccountId(context.User)); return Results.NoContent(); });
 
     public static Task<IResult> CreateServiceAsync(Guid billerId, HttpContext context, CreateBillerServiceCommand command, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Created($"/api/admin/billers/services", await admin.CreateServiceAsync(billerId, command, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Created($"/api/admin/billers/services", await admin.CreateServiceAsync(billerId, command, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> UpdateServiceAsync(Guid id, HttpContext context, UpdateBillerServiceCommand command, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Ok(await admin.UpdateServiceAsync(id, command, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Ok(await admin.UpdateServiceAsync(id, command, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> EnableServiceAsync(Guid id, HttpContext context, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetServiceEnabledAsync(id, true, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetServiceEnabledAsync(id, true, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> DisableServiceAsync(Guid id, HttpContext context, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetServiceEnabledAsync(id, false, cancellationToken)));
+        => RunForAdminAsync(context, async () => Results.Ok(await admin.SetServiceEnabledAsync(id, false, cancellationToken, AuthEndpoints.ResolveAccountId(context.User))));
 
     public static Task<IResult> DeleteServiceAsync(Guid id, HttpContext context, BillerCatalogAdministrationService admin, CancellationToken cancellationToken)
-        => RunForAdminAsync(context, async () => { await admin.DeleteServiceAsync(id, cancellationToken); return Results.NoContent(); });
+        => RunForAdminAsync(context, async () => { await admin.DeleteServiceAsync(id, cancellationToken, AuthEndpoints.ResolveAccountId(context.User)); return Results.NoContent(); });
 
     private static async Task<IResult> RunForAdminAsync(HttpContext context, Func<Task<IResult>> action)
     {

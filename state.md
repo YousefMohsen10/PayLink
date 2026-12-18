@@ -50,7 +50,7 @@
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | DONE |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
-| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | TODO |
+| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | DONE |
 | SA-04 | Sayed | Evolve Notifications and Reconciliation to RabbitMQ consumers with idempotent handling and dead-letter visibility. | TODO |
 | SA-05 | Sayed | Upgrade CI for format/lint, build, tests, Docker builds, and a verified domain-line coverage gate of at least 70%. | TODO |
 | SA-06 | Sayed | Wire main-branch local auto-deploy and health verification into CI; document rollback on failure. | TODO |
@@ -79,6 +79,7 @@
 | 2026-12-17 | Sayed | SA-01 | Added notification delivery attempt tracking and bounded retry state; UnitTests pass (11/11). TDD commits: `181ee37` [RED], `5294e50` [GREEN], `4413f17` [REFACTOR]. Observer/event templates, persistence, and HC-5 integration remain in progress. |
 | 2026-12-17 | Sayed | SA-01 | Completed the in-process payment Observer, completion/refund templates, HTTP gateway adapter, EF Core notification/attempt tables and migration, and HC-5 coverage. `dotnet test PayLink.sln --no-restore -m:1` passed: 17 unit, 2 integration, and 2 architecture tests. TDD evidence: `05c896a` [RED], `57d2a53` [GREEN], `04b38e2` [RED], `5757bd6` [GREEN], `3a04708` [REFACTOR]. |
 | 2026-12-17 | Sayed | SA-02 | Implemented settlement CSV/JSON ingestion, exact-decimal matching, discrepancy and Daily Totals reporting, SQL report persistence, API routes, and a composition-root adapter that delegates eligible `Unknown` resolution to PaymentProcessing after three status re-queries. Evidence: 20 UnitTests and 2 ArchitectureTests passed, including HC-7 terminal-state preservation and wallet hold resolution through the payment orchestrator. |
+| 2026-12-18 | Sayed | SA-03 | Implemented immutable `AuditLog` entity, `AuditLogService` (`IAuditLogger`), EF Core `AuditLogs` configuration/migration (`20261218000000_AddAuditLogs`) with append-only `SaveChanges` immutability guard, money-movement and admin-action auditing in `WalletOperationsService`, `BillerCatalogAdministrationService`, and `ReconciliationService`, and read-only `GET /api/audit-logs` (`Admin`/`Support` RBAC, no mutation endpoints) on branch `feature/audit-log`. `dotnet test PayLink.sln --no-restore` passed: 56 UnitTests, 5 IntegrationTests, and 2 ArchitectureTests. |
 
 | 2026-12-18 | Youssef | YO-01 | Completed Compose foundation. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) passed `docker compose config --quiet`, backend/frontend image builds, full-stack startup of all eight services, `/api/health` dependency-health verification (`Healthy`), deploy/rollback scripts, and cleanup. `.env.example` uses local-only placeholder credentials. |
 | 2026-12-18 | Youssef | YO-02 | Completed ElectroCo v1, AquaCo SOAP/XML, TopUpNet callbacks, and SMS gateway fault controls; CI run 50280559727 passed all four jobs. |
@@ -112,12 +113,12 @@ The following snapshot describes the current consolidated `feature/phase2-integr
 |---|---|---|
 | AccountsWallet | Zeyad | Persistence, auth, wallet operations/endpoints, ledger concurrency handling, and TDD Feature #1 are complete. |
 | BillerCatalog | Zeyad | Persistence, catalog validation, customer discovery, and Admin CRUD/status endpoints are complete. |
-| BillerIntegration | Zeyad | Persistence/migrations exist; provider-specific adapters/callback processing are still not integrated into the consolidated branch. |
-| PaymentProcessing | Mohab | Payment state machine/orchestration and endpoint contracts are integrated into the consolidated branch; full flow awaits fee/fraud schema readiness and a real biller adapter. |
-| FeesCommissions | Mohab | Fee strategies/calculator and admin endpoint are integrated; schema migrations and seeded fee rules are not yet available in this branch. |
-| FraudChecks | Mohab | Fraud rule chain/assessment and admin endpoints are integrated; schema migrations are not yet available in this branch. |
-| Notifications | Sayed | In-process Observer, provider adapter, and persistence are integrated; RabbitMQ publisher/consumer evolution remains with Sayed. |
-| Reconciliation | Sayed | Settlement ingestion/reporting and payment gateway adapter are integrated; RabbitMQ projection/audit evolution remains with Sayed. |
+| BillerIntegration | Zeyad | Scaffold only; adapters, callbacks, retries, and v2 change request remain. |
+| PaymentProcessing | Mohab | Implemented (State pattern, 9-step orchestrator, SHA-256 HC-1 idempotency, Support timeline, FR-27 RefundRequest, EF Core persistence, endpoints, TDD #2; 87.69% domain coverage). |
+| FeesCommissions | Mohab | Implemented (Strategy pattern, single-biller promo, 40% agent commission, EF Core persistence, runtime admin config endpoint, TDD #3; 84.45% domain coverage). |
+| FraudChecks | Mohab | Implemented (Chain of Responsibility, Cairo daily limits, 60s velocity 10-min block, EF Core persistence, admin/support endpoints; 87.08% domain coverage). |
+| Notifications | Sayed | Implemented Stage 2 Observer, templates, 3-retry-to-Undelivered delivery, EF Core migration, and TDD #4 / HC-5; RabbitMQ evolution remains. |
+| Reconciliation | Sayed | Implemented CSV/JSON settlement ingestion, HC-7 discrepancies, Daily Totals, SQL persistence, API routes, and immutable AuditLog + endpoint; RabbitMQ projection remains. |
 
 ## Team Rules
 

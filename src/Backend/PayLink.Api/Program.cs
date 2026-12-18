@@ -148,6 +148,7 @@ app.MapGet("/api/health", async (
 });
 
 app.MapReconciliationEndpoints();
+app.MapAuditLogsEndpoints();
 app.MapAuthEndpoints();
 app.MapWalletsEndpoints();
 app.MapBillersEndpoints();
