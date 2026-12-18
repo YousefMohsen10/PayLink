@@ -33,8 +33,8 @@
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
-- [ ] **YO-05 — Startup and health**
-  - Status: IN PROGRESS — Development startup applies available EF migrations and idempotently seeds AccountsWallet and BillerCatalog; `/api/health` checks SQL Server and RabbitMQ. Full-stack runtime verification is pending.
+- [x] **YO-05 — Startup and health**
+  - Status: DONE — Development startup applies all currently available EF migrations (AccountsWallet, BillerCatalog, BillerIntegration, Notifications, and Reconciliation) and idempotently seeds AccountsWallet and BillerCatalog. `/api/health` performs bounded live SQL Server connectivity and RabbitMQ TCP reachability checks, reports each dependency, and returns HTTP 503 when either is unhealthy. CI run `50289750639` started the full Compose stack and verified the endpoint returned `Healthy`; the same run exercised deploy/rollback health verification.
   - Configure development migration/seed behavior and live dependency health checks.
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
