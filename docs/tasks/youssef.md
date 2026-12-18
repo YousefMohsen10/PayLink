@@ -13,39 +13,48 @@
 
 ## Tasks
 
-- [ ] **YO-01 — Environment and Compose foundation**
+- [x] **YO-01 — Environment and Compose foundation**
+  - Status: DONE — `.env.example` and Compose wiring cover SQL Server, API, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway. CI run `50289750639` passed `docker compose config --quiet`, built the backend/frontend images, started all eight services, verified `/api/health` as `Healthy`, and completed teardown. `.env.example` contains local-development placeholders, not production credentials.
   - Add `.env.example` and wire SQL Server, backend, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway into Compose.
   - **Done when:** `docker compose config` validates the stack, required containers start, and the example configuration contains no real credentials.
 
-- [ ] **YO-02 — Mock billers and SMS**
+- [x] **YO-02 — Mock billers and SMS**
+  - Status: DONE — Mock provider routes, fault toggles, integration tests, and SMS provider compatibility are included in this branch; CI run 50280559727 passed all four jobs.
   - Build Dockerized ElectroCo v1, AquaCo SOAP/XML, TopUpNet asynchronous callback, and Mock SMS/Push services.
   - **Done when:** Fault toggles support HC-2 (12-second timeout), HC-3 (AquaCo refusal), HC-5 (SMS 503), HC-6 (duplicate callback), load-test fast mode, and SMS message inspection.
 
-- [ ] **YO-03 — ElectroCo v2 mock**
+- [x] **YO-03 — ElectroCo v2 mock**
+  - Status: DONE — v2 routes, integer-piaster contract, HMAC verification, scoped faults, and integration tests are implemented on `feature/mock-billers`; CI run 50046801804 passed all four jobs.
   - Add v2 routes, renamed JSON fields, integer piasters, HMAC-SHA256 verification, and delay/outage toggles.
   - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
 
 - [ ] **YO-04 — API host and OpenAPI**
+  - Status: IN PROGRESS — API host uses the current `develop` composition root, registers AccountsWallet, BillerCatalog, BillerIntegration persistence, PaymentProcessing, Notifications, and Reconciliation; enables JWT bearer, Problem Details, and OpenAPI with a bearer security scheme and documented `Idempotency-Key` headers. FeesCommissions and FraudChecks registrations plus Payments, Support, Fees, and Fraud endpoint maps have now been integrated from the owners' existing contracts. A provider-specific IBillerGateway adapter and Fees/Fraud schema migrations are still unavailable, so full bill-payment/admin runtime acceptance remains pending.
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
-- [ ] **YO-05 — Startup and health**
+- [x] **YO-05 — Startup and health**
+  - Status: DONE — Development startup applies all currently available EF migrations (AccountsWallet, BillerCatalog, BillerIntegration, Notifications, and Reconciliation) and idempotently seeds AccountsWallet and BillerCatalog. `/api/health` performs bounded live SQL Server connectivity and RabbitMQ TCP reachability checks, reports each dependency, and returns HTTP 503 when either is unhealthy. CI run `50289750639` started the full Compose stack and verified the endpoint returned `Healthy`; the same run exercised deploy/rollback health verification.
   - Configure development migration/seed behavior and live dependency health checks.
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [ ] **YO-06 — Thin React UI**
+  - Status: IN PROGRESS — Added a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin actions in the consolidated frontend; frontend lint/build passed. Payment/support/admin routes are now mapped in the API host; full demo flows remain pending a provider-specific biller adapter and Fees/Fraud schema migrations.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
 - [ ] **YO-07 — RabbitMQ Compose wiring**
+  - Status: IN PROGRESS — RabbitMQ management service, persistent volume, health check, and backend management credentials are configured. RabbitMQ event publisher/consumer integration remains with Sayed.
   - Add RabbitMQ and its management configuration; coordinate credentials/connection settings with Sayed.
   - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
 
-- [ ] **YO-08 — Local deploy and rollback**
+- [x] **YO-08 — Local deploy and rollback**
+  - Status: DONE — `deploy/deploy-local.ps1` validates Compose, snapshots prior application image tags, builds and deploys the full stack, and waits for `/api/health`; deployment failure attempts automatic restoration. `deploy/rollback.ps1` restores the saved image tags, recreates the stack without rebuilding, and waits for health. CI run `50289750639`, job `Compose startup and deploy rollback`, successfully exercised both scripts end-to-end: deployment reported `PayLink deployment completed and API health check passed`, rollback reported `Rollback completed and API health check passed`, and `/api/health` returned `Healthy` with SQL Server and RabbitMQ both Healthy.
   - Implement `deploy/deploy-local.ps1` and `deploy/rollback.ps1`; tag/retain the previous image, deploy the new stack, and restore on rollback.
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
-- [ ] **YO-09 — README, deployment comparison, and prompt log**
+- [x] **YO-09 — README, deployment comparison, and prompt log**
+  - Status: DONE — `README.md` documents clean-clone startup in exactly two PowerShell commands (`Copy-Item .env.example .env` and `docker compose up --build`). The GitHub Actions clean checkout smoke job copies the example environment, builds and starts the full Compose stack, verifies all eight services and live API dependency health, and passed in CI run `50289750639`. `docs/deployment-comparison.md` is a concise 434-word comparison of local Compose, a cloud VM, and managed containers covering cost, scaling, and risks. `docs/prompt-log.md` contains five Phase 2 entries for Youssef, each with a `Fixed` verdict describing the reviewed defect and correction.
   - Document clean-clone startup in exactly two commands; compare local Compose, cloud VM, and managed containers by cost, scaling, and risk; add at least 2 Phase 2 prompt-log entries.
   - **Done when:** A fresh-clone walkthrough succeeds, the comparison is one page, and at least 1 prompt entry is Rejected/Fixed.
 

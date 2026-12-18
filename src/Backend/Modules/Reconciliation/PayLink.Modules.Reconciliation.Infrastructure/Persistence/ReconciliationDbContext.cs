@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PayLink.Modules.Reconciliation.Domain.Entities;
+using PayLink.Modules.Reconciliation.Infrastructure.Persistence.Configurations;
 
 namespace PayLink.Modules.Reconciliation.Infrastructure.Persistence;
 
@@ -7,6 +8,7 @@ public sealed class ReconciliationDbContext(DbContextOptions<ReconciliationDbCon
 {
     public DbSet<StoredReconciliationReport> Reports => Set<StoredReconciliationReport>();
     public DbSet<StoredPaymentOutcome> PaymentOutcomes => Set<StoredPaymentOutcome>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +31,30 @@ public sealed class ReconciliationDbContext(DbContextOptions<ReconciliationDbCon
         outcome.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(32);
         outcome.Property(x => x.OccurredAtUtc).HasColumnType("datetimeoffset");
         outcome.HasIndex(x => new { x.PaymentId, x.OccurredAtUtc });
+        modelBuilder.ApplyConfiguration(new AuditLogConfiguration());
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        EnsureAuditLogsAreAppendOnly();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        EnsureAuditLogsAreAppendOnly();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void EnsureAuditLogsAreAppendOnly()
+    {
+        var hasMutation = ChangeTracker.Entries<AuditLog>()
+            .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted);
+
+        if (hasMutation)
+        {
+            throw new InvalidOperationException("AuditLog records are immutable and append-only; updates and deletes are forbidden.");
+        }
     }
 }
 
