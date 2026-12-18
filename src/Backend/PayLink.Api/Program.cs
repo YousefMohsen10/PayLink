@@ -1,12 +1,20 @@
-using PayLink.Api;
 using System.Text;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using PayLink.Api;
 using PayLink.Api.Endpoints;
 using PayLink.Api.Integrations;
+using PayLink.Modules.AccountsWallet.Application.Abstractions;
 using PayLink.Modules.AccountsWallet.Infrastructure.Persistence;
+using PayLink.Modules.AccountsWallet.Infrastructure.Persistence.Seed;
 using PayLink.Modules.AccountsWallet.Infrastructure.Security;
 using PayLink.Modules.BillerCatalog.Infrastructure.Persistence;
+using PayLink.Modules.BillerCatalog.Infrastructure.Persistence.Seed;
+using PayLink.Modules.BillerIntegration.Infrastructure.Persistence;
+using PayLink.Modules.Notifications.Infrastructure.Persistence;
 using PayLink.Modules.PaymentProcessing.Infrastructure.Persistence;
 using PayLink.Modules.Reconciliation.Application.Contracts;
 using PayLink.Modules.Reconciliation.Infrastructure.Persistence;
@@ -14,14 +22,20 @@ using PayLink.Modules.Reconciliation.Infrastructure.Persistence;
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("PayLink")
-    ?? "Server=(localdb)\\MSSQLLocalDB;Database=PayLink;Trusted_Connection=True;TrustServerCertificate=True";
+    ?? throw new InvalidOperationException("ConnectionStrings:PayLink must be configured.");
 
+var notificationProviderEndpoint = new Uri(
+    builder.Configuration["Notifications:ProviderEndpoint"] ?? "http://localhost:5104/messages");
+
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
+builder.Services.AddProblemDetails();
 builder.Services.AddAccountsWalletModule(builder.Configuration, connectionString);
 builder.Services.AddBillerCatalogPersistence(connectionString);
+builder.Services.AddBillerIntegrationPersistence(connectionString);
 builder.Services.AddPaymentProcessingModule(connectionString);
+builder.Services.AddNotificationsModule(connectionString, notificationProviderEndpoint);
 builder.Services.AddReconciliationPersistence(connectionString);
 builder.Services.AddScoped<IReconciliationPaymentGateway, PaymentProcessingReconciliationGateway>();
-
 var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -42,11 +56,90 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var services = scope.ServiceProvider;
+
+    var accountsWalletDb = services.GetRequiredService<AccountsWalletDbContext>();
+    var billerCatalogDb = services.GetRequiredService<BillerCatalogDbContext>();
+    var billerIntegrationDb = services.GetRequiredService<BillerIntegrationDbContext>();
+    var notificationsDb = services.GetRequiredService<NotificationsDbContext>();
+    var reconciliationDb = services.GetRequiredService<ReconciliationDbContext>();
+
+    await accountsWalletDb.Database.MigrateAsync();
+    await billerCatalogDb.Database.MigrateAsync();
+    await billerIntegrationDb.Database.MigrateAsync();
+    await notificationsDb.Database.MigrateAsync();
+    await reconciliationDb.Database.MigrateAsync();
+
+    var passwordHasher = services.GetRequiredService<IPasswordHasher>();
+    var seedPassword = builder.Configuration["DevelopmentSeedPassword"] ?? "PayLink-LocalOnly-2026!";
+    await AccountsWalletSeeder.SeedAsync(
+        accountsWalletDb,
+        _ => passwordHasher.Hash(seedPassword));
+    await BillerCatalogSeeder.SeedAsync(billerCatalogDb);
+}
+
 app.MapGet("/", () => Results.Ok(new { service = "PayLink API", status = "Running" }));
-app.MapGet("/api/health", () => Results.Ok(HealthResponse.Create()));
+app.MapOpenApi();
+
+app.MapGet("/api/health", async (
+    IConfiguration configuration,
+    AccountsWalletDbContext dbContext,
+    CancellationToken cancellationToken) =>
+{
+    var sqlHealthy = false;
+    try
+    {
+        using var sqlTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        sqlTimeout.CancelAfter(TimeSpan.FromSeconds(3));
+        sqlHealthy = await dbContext.Database.CanConnectAsync(sqlTimeout.Token);
+    }
+    catch
+    {
+        sqlHealthy = false;
+    }
+
+    var rabbitHealthy = false;
+    try
+    {
+        var rabbitHost = configuration["RabbitMQ:Host"] ?? "rabbitmq";
+        var rabbitPort = int.TryParse(configuration["RabbitMQ:Port"], out var configuredPort)
+            ? configuredPort
+            : 5672;
+        using var rabbitTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        rabbitTimeout.CancelAfter(TimeSpan.FromSeconds(3));
+        using var rabbitClient = new TcpClient();
+        await rabbitClient.ConnectAsync(rabbitHost, rabbitPort, rabbitTimeout.Token);
+        rabbitHealthy = rabbitClient.Connected;
+    }
+    catch
+    {
+        rabbitHealthy = false;
+    }
+
+    var dependencies = new
+    {
+        sqlServer = new { status = sqlHealthy ? "Healthy" : "Unhealthy" },
+        rabbitMq = new { status = rabbitHealthy ? "Healthy" : "Unhealthy" }
+    };
+    var healthy = sqlHealthy && rabbitHealthy;
+
+    return Results.Json(
+        new
+        {
+            status = healthy ? "Healthy" : "Unhealthy",
+            service = "PayLink API",
+            dependencies
+        },
+        statusCode: healthy ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+});
+
 app.MapReconciliationEndpoints();
 app.MapAuthEndpoints();
 app.MapWalletsEndpoints();
