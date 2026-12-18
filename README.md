@@ -83,6 +83,14 @@ pwsh -NoLogo -NoProfile -File deploy/rollback.ps1 -ProjectName paylink -HealthTi
 
 Rollback restores the saved image tags, recreates the stack without rebuilding, and waits for health. It requires a snapshot from a previous successful deployment. On `main` or the default branch (`develop`), the `Deploy full stack locally` job runs after the quality jobs, checks `/api/health` and the website at `http://localhost:3000`, and leaves the stack running on the deployment runner. Set the repository variable `LOCAL_DEPLOY_RUNNER` to a persistent self-hosted runner label (for example `self-hosted`) so the site stays available after the job; otherwise the workflow uses a temporary `ubuntu-latest` runner. You can also run the commands above on a team laptop.
 
+To make a team laptop redeploy automatically when `develop` (or another branch) changes, install the watcher user service:
+
+```bash
+bash deploy/install-local-watcher.sh
+```
+
+The watcher polls the branch, runs the same deploy script whenever its commit changes, and verifies the website at `http://localhost:3000`. See [Local deployment and rollback](docs/local-deployment.md) for prerequisites, logs, and branch selection.
+
 ## Deployment options
 
 See [Deployment comparison](docs/deployment-comparison.md) for the trade-offs between local Docker Compose, a cloud VM, and managed containers.
@@ -93,7 +101,7 @@ See [Deployment comparison](docs/deployment-comparison.md) for the trade-offs be
 - `src/Backend/PayLink.Api/` — ASP.NET Core API host
 - `src/Backend/Modules/` — modular monolith projects
 - `mock-billers/` — local provider simulators and integration tests
-- `deploy/` — local deployment and rollback scripts
+- `deploy/` — local deployment, automatic watcher, and rollback scripts
 - `docs/` — architecture, integration contracts, task tracking, and deployment notes (including [local deployment and rollback](docs/local-deployment.md))
 - `.github/workflows/ci.yml` — build, test, lint, Compose validation, and Docker build pipeline
 

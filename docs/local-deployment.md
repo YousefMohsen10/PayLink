@@ -56,6 +56,38 @@ The rollback script:
 
 Rollback requires a snapshot from a prior successful deployment. If no snapshot exists, the script exits with an error. The deploy script also attempts the same image restore automatically when a deployment fails.
 
+## Automatic local deployment on push
+
+For a team laptop that should update itself when a branch moves, install the watcher user service:
+
+```bash
+bash deploy/install-local-watcher.sh
+```
+
+The watcher:
+
+1. Clones `origin/develop` into `~/PayLink-deploy` (override with `PAYLINK_DEPLOY_DIR`).
+2. Polls `origin/develop` every 20 seconds (`PAYLINK_POLL_SECONDS`) and redeploys when the branch commit changes.
+3. Copies `.env` from this repository, runs `deploy/deploy-local.ps1`, and verifies `http://localhost:3000/` plus the website's `/api/health` proxy.
+4. Records the deployed commit in `~/.local/state/paylink-watcher/`, so restarts do not rebuild unnecessarily.
+
+Prerequisites: Docker, Git, curl, Python 3, PowerShell 7 (`pwsh`, or `~/.local/share/powershell/pwsh`), and a running systemd user manager. Use `PAYLINK_WATCH_BRANCH=main bash deploy/install-local-watcher.sh` to watch `main` instead of `develop`. Run `bash deploy/watch-and-deploy.sh --once` for a single manual check and deploy.
+
+View logs and check status:
+
+```bash
+journalctl --user -u paylink-watcher -f
+systemctl --user status paylink-watcher
+```
+
+To keep the watcher running after logout or reboot, enable lingering for your user:
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+Only commits pushed to the watched branch are deployed; feature-branch pushes deploy after they are merged into that branch.
+
 ## CI behavior
 
 - **Every push and pull request:** backend restore/format/build/test with coverage and a 70% domain line gate, frontend lint/build, mock-biller integration tests, Docker image builds, and a full-stack Compose smoke test (outside `main` and the default branch) that also exercises deploy and rollback.

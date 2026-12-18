@@ -89,6 +89,10 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
+      - name: Validate local deployment scripts
+        run: |
+          bash -n deploy/watch-and-deploy.sh
+          bash -n deploy/install-local-watcher.sh
       - name: Validate Docker Compose configuration
         run: |
           cp .env.example .env
