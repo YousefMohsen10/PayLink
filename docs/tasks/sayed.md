@@ -31,7 +31,8 @@
   - Evolve Notifications and Reconciliation from in-process events to RabbitMQ consumers.
   - **Done when:** Consumers handle duplicate messages idempotently, retry/dead-letter behavior is observable, and both consumers run in Compose.
 
-- [ ] **SA-05 — CI quality and coverage gate**
+- [x] **SA-05 — CI quality and coverage gate**
+  - Status: DONE
   - Configure backend restore/format/build/test, frontend lint, Docker image builds, and a coverage threshold.
   - **Done when:** Push/PR CI fails on formatting/lint/test failures or domain line coverage below 70%, and publishes a readable coverage artifact.
 
