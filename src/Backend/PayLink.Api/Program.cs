@@ -1,5 +1,4 @@
 using System.Text;
-using System.Net.Sockets;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +21,6 @@ using PayLink.Modules.Notifications.Infrastructure.Persistence;
 using PayLink.Modules.PaymentProcessing.Infrastructure.Persistence;
 using PayLink.Modules.Reconciliation.Application.Contracts;
 using PayLink.Modules.Reconciliation.Infrastructure.Persistence;
-using PayLink.Modules.Notifications.Infrastructure.Persistence;
 using PayLink.Modules.Reconciliation.Application.Events;
 using PayLink.BuildingBlocks.Application.Contracts.Events;
 using PayLink.BuildingBlocks.Infrastructure.Events;
@@ -33,9 +31,6 @@ var consumerRole = builder.Configuration["PAYLINK_CONSUMER"];
 var connectionString = builder.Configuration.GetConnectionString("PayLink")
     ?? throw new InvalidOperationException("ConnectionStrings:PayLink must be configured.");
 
-var notificationProviderEndpoint = new Uri(
-    builder.Configuration["Notifications:ProviderEndpoint"] ?? "http://localhost:5104/messages");
-
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 builder.Services.AddProblemDetails();
 builder.Services.AddAccountsWalletModule(builder.Configuration, connectionString);
@@ -44,11 +39,16 @@ builder.Services.AddBillerIntegrationModule(builder.Configuration, connectionStr
 builder.Services.AddFeesCommissionsModule(connectionString);
 builder.Services.AddFraudChecksModule(connectionString);
 builder.Services.AddPaymentProcessingModule(connectionString);
-builder.Services.AddNotificationsModule(connectionString, notificationProviderEndpoint);
 builder.Services.AddReconciliationPersistence(connectionString);
 builder.Services.AddScoped<IReconciliationPaymentGateway, PaymentProcessingReconciliationGateway>();
 
-if (!string.Equals(consumerRole, "Reconciliation", StringComparison.OrdinalIgnoreCase))
+if (string.Equals(consumerRole, "Reconciliation", StringComparison.OrdinalIgnoreCase))
+{
+    // The reconciliation worker needs the notifications database for startup migrations,
+    // but must not register notification delivery handlers.
+    builder.Services.AddNotificationsPersistence(connectionString);
+}
+else
 {
     var notificationEndpoint = builder.Configuration["Notifications:ProviderEndpoint"]
         ?? "http://sms-gateway:8080/api/notifications";
@@ -110,22 +110,27 @@ if (app.Environment.IsDevelopment())
     await notificationsDb.Database.MigrateAsync();
     await reconciliationDb.Database.MigrateAsync();
 
-    var passwordHasher = services.GetRequiredService<IPasswordHasher>();
-    var seedPassword = builder.Configuration["DevelopmentSeedPassword"] ?? "PayLink-LocalOnly-2026!";
-    await AccountsWalletSeeder.SeedAsync(
-        accountsWalletDb,
-        _ => passwordHasher.Hash(seedPassword));
-    await BillerCatalogSeeder.SeedAsync(billerCatalogDb);
-    await FeesCommissionsSeeder.SeedAsync(feesCommissionsDb);
-    await FraudChecksSeeder.SeedAsync(fraudChecksDb);
+    // Only the API instance owns development seeding. The dedicated consumer
+    // instances share this database and must not race to insert the same seed rows.
+    if (string.IsNullOrWhiteSpace(consumerRole))
+    {
+        var passwordHasher = services.GetRequiredService<IPasswordHasher>();
+        var seedPassword = builder.Configuration["DevelopmentSeedPassword"] ?? "PayLink-LocalOnly-2026!";
+        await AccountsWalletSeeder.SeedAsync(
+            accountsWalletDb,
+            _ => passwordHasher.Hash(seedPassword));
+        await BillerCatalogSeeder.SeedAsync(billerCatalogDb);
+        await FeesCommissionsSeeder.SeedAsync(feesCommissionsDb);
+        await FraudChecksSeeder.SeedAsync(fraudChecksDb);
+    }
 }
 
 app.MapGet("/", () => Results.Ok(new { service = "PayLink API", status = "Running" }));
 app.MapOpenApi();
 
 app.MapGet("/api/health", async (
-    IConfiguration configuration,
     AccountsWalletDbContext dbContext,
+    RabbitMqConnectionProvider rabbitMqConnections,
     CancellationToken cancellationToken) =>
 {
     var sqlHealthy = false;
@@ -143,15 +148,10 @@ app.MapGet("/api/health", async (
     var rabbitHealthy = false;
     try
     {
-        var rabbitHost = configuration["RabbitMQ:Host"] ?? "rabbitmq";
-        var rabbitPort = int.TryParse(configuration["RabbitMQ:Port"], out var configuredPort)
-            ? configuredPort
-            : 5672;
         using var rabbitTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         rabbitTimeout.CancelAfter(TimeSpan.FromSeconds(3));
-        using var rabbitClient = new TcpClient();
-        await rabbitClient.ConnectAsync(rabbitHost, rabbitPort, rabbitTimeout.Token);
-        rabbitHealthy = rabbitClient.Connected;
+        var rabbitConnection = await rabbitMqConnections.GetConnectionAsync(rabbitTimeout.Token);
+        rabbitHealthy = rabbitConnection.IsOpen;
     }
     catch
     {
