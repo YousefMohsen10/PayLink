@@ -149,14 +149,14 @@ jobs:
           done
           python3 -c "import json; data=json.load(open('/tmp/paylink-health.json')); assert data.get('status') == 'Healthy', data"
           running="$(docker compose --project-name paylink --env-file .env ps --services --status running)"
-          for service in db backend frontend rabbitmq electroco aquaco topupnet smsgateway; do
-            printf '%s\n' "$running" | grep -Fx "$service" >/dev/null || {
+          for service in db backend frontend rabbitmq notifications-consumer reconciliation-consumer electroco aquaco topupnet smsgateway; do
+            printf '%s\\n' "$running" | grep -Fx "$service" >/dev/null || {
               echo "Service is not running: $service"
               docker compose --project-name paylink --env-file .env ps
               exit 1
             }
           done
-          echo "All eight Compose services are running and API dependency health is Healthy."
+          echo "All ten Compose services, including both RabbitMQ consumers, are running; API dependency health is Healthy."
 
       - name: Verify OpenAPI contract and authentication smoke test
         run: |
