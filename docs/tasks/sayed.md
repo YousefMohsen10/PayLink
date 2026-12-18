@@ -23,7 +23,8 @@
   - Ingest settlement CSV/JSON, match reference and exact decimal amount, resolve eligible `Unknown` payments, flag discrepancies, and provide Daily Totals.
   - **Done when:** A settled payment marked failed by PayLink is flagged for review (HC-7); terminal states are not improperly mutated; report totals are tested.
 
-- [ ] **SA-03 — AuditLog**
+- [x] **SA-03 — AuditLog**
+  - Status: DONE
   - Record actor, time, reason, and relevant old/new values for money movements and administrative actions.
   - **Done when:** Audit records are immutable, covered by tests, and available through the audit-log endpoint.
 

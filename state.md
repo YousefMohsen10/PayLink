@@ -50,7 +50,7 @@
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | DONE |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
-| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | TODO |
+| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | DONE |
 | SA-04 | Sayed | Evolve Notifications and Reconciliation to RabbitMQ consumers with idempotent handling and dead-letter visibility. | TODO |
 | SA-05 | Sayed | Upgrade CI for format/lint, build, tests, Docker builds, and a verified domain-line coverage gate of at least 70%. | DONE |
 | SA-06 | Sayed | Wire main-branch local auto-deploy and health verification into CI; document rollback on failure. | TODO |
@@ -113,12 +113,12 @@ The following snapshot describes the current consolidated `feature/phase2-integr
 |---|---|---|
 | AccountsWallet | Zeyad | Persistence, auth, wallet operations/endpoints, ledger concurrency handling, and TDD Feature #1 are complete. |
 | BillerCatalog | Zeyad | Persistence, catalog validation, customer discovery, and Admin CRUD/status endpoints are complete. |
-| BillerIntegration | Zeyad | Persistence/migrations exist; provider-specific adapters/callback processing are still not integrated into the consolidated branch. |
-| PaymentProcessing | Mohab | Payment state machine/orchestration and endpoint contracts are integrated into the consolidated branch; full flow awaits fee/fraud schema readiness and a real biller adapter. |
-| FeesCommissions | Mohab | Fee strategies/calculator and admin endpoint are integrated; schema migrations and seeded fee rules are not yet available in this branch. |
-| FraudChecks | Mohab | Fraud rule chain/assessment and admin endpoints are integrated; schema migrations are not yet available in this branch. |
-| Notifications | Sayed | In-process Observer, provider adapter, and persistence are integrated; RabbitMQ publisher/consumer evolution remains with Sayed. |
-| Reconciliation | Sayed | Settlement ingestion/reporting and payment gateway adapter are integrated; RabbitMQ projection/audit evolution remains with Sayed. |
+| BillerIntegration | Zeyad | Scaffold only; adapters, callbacks, retries, and v2 change request remain. |
+| PaymentProcessing | Mohab | Implemented (State pattern, 9-step orchestrator, SHA-256 HC-1 idempotency, Support timeline, FR-27 RefundRequest, EF Core persistence, endpoints, TDD #2; 87.69% domain coverage). |
+| FeesCommissions | Mohab | Implemented (Strategy pattern, single-biller promo, 40% agent commission, EF Core persistence, runtime admin config endpoint, TDD #3; 84.45% domain coverage). |
+| FraudChecks | Mohab | Implemented (Chain of Responsibility, Cairo daily limits, 60s velocity 10-min block, EF Core persistence, admin/support endpoints; 87.08% domain coverage). |
+| Notifications | Sayed | Implemented Stage 2 Observer, templates, 3-retry-to-Undelivered delivery, EF Core migration, and TDD #4 / HC-5; RabbitMQ evolution remains. |
+| Reconciliation | Sayed | Implemented CSV/JSON settlement ingestion, HC-7 discrepancies, Daily Totals, SQL persistence, API routes, and immutable AuditLog + endpoint; RabbitMQ projection remains. |
 
 ## Team Rules
 

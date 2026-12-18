@@ -1,3 +1,5 @@
+using System.Text.Json;
+using PayLink.BuildingBlocks.Application.Contracts.Auditing;
 using PayLink.Modules.Reconciliation.Application.Contracts;
 using PayLink.Modules.Reconciliation.Domain.Entities;
 
@@ -7,7 +9,8 @@ public sealed class ReconciliationService(
     ISettlementFileParser parser,
     IReconciliationPaymentGateway payments,
     IReconciliationStore store,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IAuditLogger? auditLogger = null)
 {
     private static readonly TimeZoneInfo CairoTimeZone = ResolveCairoTimeZone();
 
@@ -106,6 +109,29 @@ public sealed class ReconciliationService(
 
         var report = new ReconciliationReport(Guid.NewGuid(), billerCode, businessDate, matched, discrepancies, timeProvider.GetUtcNow());
         await store.SaveReportAsync(report, cancellationToken);
+
+        if (auditLogger is not null)
+        {
+            await auditLogger.LogAsync(
+                new AuditEntry(
+                    null,
+                    "Reconciliation",
+                    "ReconciliationReportGenerated",
+                    "ReconciliationReport",
+                    report.ReportId.ToString(),
+                    null,
+                    JsonSerializer.Serialize(new
+                    {
+                        billerCode = report.BillerCode,
+                        businessDate = report.BusinessDate,
+                        matchedCount = report.MatchedCount,
+                        discrepancyCount = report.Discrepancies.Count
+                    }),
+                    report.GeneratedAtUtc,
+                    Reason: $"Reconciled settlement file '{fileName}' for {report.BillerCode} on {report.BusinessDate:yyyy-MM-dd} ({report.MatchedCount} matched, {report.Discrepancies.Count} discrepancies)."),
+                cancellationToken);
+        }
+
         return report;
     }
 

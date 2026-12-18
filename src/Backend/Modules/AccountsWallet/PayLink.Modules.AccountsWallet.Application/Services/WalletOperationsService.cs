@@ -1,4 +1,6 @@
+using System.Text.Json;
 using PayLink.BuildingBlocks.Application.Contracts;
+using PayLink.BuildingBlocks.Application.Contracts.Auditing;
 using PayLink.BuildingBlocks.Application.Contracts.Time;
 using PayLink.BuildingBlocks.Application.Contracts.Wallet;
 using PayLink.Modules.AccountsWallet.Application.Abstractions;
@@ -8,7 +10,8 @@ namespace PayLink.Modules.AccountsWallet.Application.Services;
 
 public sealed class WalletOperationsService(
     IAccountsWalletRepository repository,
-    IDateTimeProvider dateTimeProvider) : IWalletOperations
+    IDateTimeProvider dateTimeProvider,
+    IAuditLogger? auditLogger = null) : IWalletOperations
 {
     public async Task<WalletBalances> GetBalancesAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
@@ -44,7 +47,9 @@ public sealed class WalletOperationsService(
             return OperationResult<WalletHoldResult>.Failure("WALLET_NOT_ACTIVE", $"Wallet is '{wallet.Status}' and cannot place holds.");
         }
 
-        return await repository.ExecuteInLockedWalletTransactionAsync(
+        var committedHold = false;
+        var committedAtUtc = default(DateTimeOffset);
+        var holdResult = await repository.ExecuteInLockedWalletTransactionAsync(
             wallet.WalletId,
             async ct =>
             {
@@ -65,7 +70,8 @@ public sealed class WalletOperationsService(
                         $"Available balance {balances.AvailableBalance:F2} EGP is less than required {amount:F2} EGP.");
                 }
 
-                var nowUtc = dateTimeProvider.UtcNow.UtcDateTime;
+                committedAtUtc = dateTimeProvider.UtcNow;
+                var nowUtc = committedAtUtc.UtcDateTime;
                 var hold = new WalletHold(Guid.NewGuid(), wallet.WalletId, request.PaymentId, amount, nowUtc, wallet.CurrencyCode);
                 var entry = new LedgerEntry(
                     Guid.NewGuid(),
@@ -83,11 +89,29 @@ public sealed class WalletOperationsService(
                 await repository.AddHoldAsync(hold, ct);
                 await repository.AddLedgerEntryAsync(entry, ct);
                 await repository.SaveChangesAsync(ct);
+                committedHold = true;
 
                 var updated = await repository.GetLedgerBalancesAsync(wallet.WalletId, ct);
                 return OperationResult<WalletHoldResult>.Success(new WalletHoldResult(hold.WalletHoldId, updated.AvailableBalance, updated.HeldBalance));
             },
             cancellationToken);
+
+        if (committedHold)
+        {
+            await LogMoneyMovementAsync(
+                request.AccountId,
+                "SYSTEM",
+                "WalletHoldPlaced",
+                wallet.WalletId,
+                amount,
+                $"Funds held for payment {request.PaymentId:N}",
+                null,
+                new { paymentId = request.PaymentId, holdId = holdResult.Value?.HoldId, amount },
+                committedAtUtc,
+                cancellationToken);
+        }
+
+        return holdResult;
     }
 
     public Task<OperationResult> CaptureHoldAsync(Guid paymentId, CancellationToken cancellationToken = default)
@@ -106,6 +130,8 @@ public sealed class WalletOperationsService(
             return OperationResult.Failure("HOLD_NOT_FOUND", $"No wallet hold found for payment '{paymentId}'.");
         }
 
+        var committedCapture = false;
+        var committedAtUtc = default(DateTimeOffset);
         var captureResult = await repository.ExecuteInLockedWalletTransactionAsync(
             hold.WalletId,
             async ct =>
@@ -126,7 +152,8 @@ public sealed class WalletOperationsService(
                     return OperationResult.Failure("HOLD_ALREADY_RELEASED", $"Hold for payment '{paymentId}' was already released.");
                 }
 
-                var nowUtc = dateTimeProvider.UtcNow.UtcDateTime;
+                committedAtUtc = dateTimeProvider.UtcNow;
+                var nowUtc = committedAtUtc.UtcDateTime;
                 currentHold.MarkCaptured(nowUtc);
 
                 var captureEntry = new LedgerEntry(
@@ -144,10 +171,26 @@ public sealed class WalletOperationsService(
 
                 await repository.AddLedgerEntryAsync(captureEntry, ct);
                 await repository.SaveChangesAsync(ct);
+                committedCapture = true;
 
                 return OperationResult.Success();
             },
             cancellationToken);
+
+        if (committedCapture)
+        {
+            await LogMoneyMovementAsync(
+                null,
+                "SYSTEM",
+                "WalletHoldCaptured",
+                hold.WalletId,
+                hold.Amount,
+                $"Captured wallet hold for payment {paymentId:N}",
+                WalletHoldStatus.Active.ToString(),
+                new { paymentId, status = WalletHoldStatus.Captured.ToString(), amount = hold.Amount, serviceFee },
+                committedAtUtc,
+                cancellationToken);
+        }
 
         if (captureResult.Succeeded && agentId.HasValue && agentCommission.HasValue && agentCommission.Value > 0m)
         {
@@ -167,7 +210,9 @@ public sealed class WalletOperationsService(
             return OperationResult.Failure("HOLD_NOT_FOUND", $"No wallet hold found for payment '{paymentId}'.");
         }
 
-        return await repository.ExecuteInLockedWalletTransactionAsync(
+        var committedRelease = false;
+        var committedAtUtc = default(DateTimeOffset);
+        var releaseResult = await repository.ExecuteInLockedWalletTransactionAsync(
             hold.WalletId,
             async ct =>
             {
@@ -187,7 +232,8 @@ public sealed class WalletOperationsService(
                     return OperationResult.Failure("HOLD_ALREADY_CAPTURED", $"Hold for payment '{paymentId}' was already captured.");
                 }
 
-                var nowUtc = dateTimeProvider.UtcNow.UtcDateTime;
+                committedAtUtc = dateTimeProvider.UtcNow;
+                var nowUtc = committedAtUtc.UtcDateTime;
                 currentHold.MarkReleased(nowUtc);
 
                 var releaseEntry = new LedgerEntry(
@@ -205,10 +251,28 @@ public sealed class WalletOperationsService(
 
                 await repository.AddLedgerEntryAsync(releaseEntry, ct);
                 await repository.SaveChangesAsync(ct);
+                committedRelease = true;
 
                 return OperationResult.Success();
             },
             cancellationToken);
+
+        if (committedRelease)
+        {
+            await LogMoneyMovementAsync(
+                null,
+                "SYSTEM",
+                "WalletHoldReleased",
+                hold.WalletId,
+                hold.Amount,
+                $"Released wallet hold for payment {paymentId:N}",
+                WalletHoldStatus.Active.ToString(),
+                new { paymentId, status = WalletHoldStatus.Released.ToString(), amount = hold.Amount },
+                committedAtUtc,
+                cancellationToken);
+        }
+
+        return releaseResult;
     }
 
     public async Task<OperationResult> CreditRefundAsync(
@@ -230,7 +294,10 @@ public sealed class WalletOperationsService(
         }
 
         var reference = $"REF-{request.RefundRequestId:N}";
-        return await repository.ExecuteInLockedWalletTransactionAsync(
+        var reasonText = string.IsNullOrWhiteSpace(request.Reason) ? "Post-completion refund compensation" : request.Reason.Trim();
+        var committedRefund = false;
+        var committedAtUtc = default(DateTimeOffset);
+        var refundResult = await repository.ExecuteInLockedWalletTransactionAsync(
             wallet.WalletId,
             async ct =>
             {
@@ -240,7 +307,8 @@ public sealed class WalletOperationsService(
                     return OperationResult.Success();
                 }
 
-                var nowUtc = dateTimeProvider.UtcNow.UtcDateTime;
+                committedAtUtc = dateTimeProvider.UtcNow;
+                var nowUtc = committedAtUtc.UtcDateTime;
                 var entry = new LedgerEntry(
                     Guid.NewGuid(),
                     wallet.WalletId,
@@ -250,15 +318,33 @@ public sealed class WalletOperationsService(
                     reference,
                     nowUtc,
                     wallet.CurrencyCode,
-                    string.IsNullOrWhiteSpace(request.Reason) ? "Post-completion refund compensation" : request.Reason.Trim(),
+                    reasonText,
                     refundRequestId: request.RefundRequestId);
 
                 await repository.AddLedgerEntryAsync(entry, ct);
                 await repository.SaveChangesAsync(ct);
+                committedRefund = true;
 
                 return OperationResult.Success();
             },
             cancellationToken);
+
+        if (committedRefund)
+        {
+            await LogMoneyMovementAsync(
+                request.AccountId,
+                "SYSTEM",
+                "WalletRefundCredited",
+                wallet.WalletId,
+                amount,
+                reasonText,
+                null,
+                new { refundRequestId = request.RefundRequestId, reference, amount },
+                committedAtUtc,
+                cancellationToken);
+        }
+
+        return refundResult;
     }
 
     public async Task<OperationResult> CreditCommissionAsync(
@@ -280,7 +366,9 @@ public sealed class WalletOperationsService(
         }
 
         var reference = $"COMM-{request.PaymentId:N}";
-        return await repository.ExecuteInLockedWalletTransactionAsync(
+        var committedCommission = false;
+        var committedAtUtc = default(DateTimeOffset);
+        var commissionResult = await repository.ExecuteInLockedWalletTransactionAsync(
             wallet.WalletId,
             async ct =>
             {
@@ -290,7 +378,8 @@ public sealed class WalletOperationsService(
                     return OperationResult.Success();
                 }
 
-                var nowUtc = dateTimeProvider.UtcNow.UtcDateTime;
+                committedAtUtc = dateTimeProvider.UtcNow;
+                var nowUtc = committedAtUtc.UtcDateTime;
                 var entry = new LedgerEntry(
                     Guid.NewGuid(),
                     wallet.WalletId,
@@ -305,9 +394,59 @@ public sealed class WalletOperationsService(
 
                 await repository.AddLedgerEntryAsync(entry, ct);
                 await repository.SaveChangesAsync(ct);
+                committedCommission = true;
 
                 return OperationResult.Success();
             },
+            cancellationToken);
+
+        if (committedCommission)
+        {
+            await LogMoneyMovementAsync(
+                request.AgentAccountId,
+                "SYSTEM",
+                "AgentCommissionCredited",
+                wallet.WalletId,
+                amount,
+                $"Agent commission credited for payment {request.PaymentReference}",
+                null,
+                new { paymentId = request.PaymentId, paymentReference = request.PaymentReference, reference, amount },
+                committedAtUtc,
+                cancellationToken);
+        }
+
+        return commissionResult;
+    }
+
+    private Task LogMoneyMovementAsync(
+        Guid? actorId,
+        string actorRole,
+        string action,
+        Guid walletId,
+        decimal amount,
+        string reason,
+        string? oldValue,
+        object newValuePayload,
+        DateTimeOffset occurredAtUtc,
+        CancellationToken cancellationToken)
+    {
+        if (auditLogger is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return auditLogger.LogAsync(
+            new AuditEntry(
+                actorId,
+                actorRole,
+                action,
+                "Wallet",
+                walletId.ToString(),
+                oldValue,
+                JsonSerializer.Serialize(newValuePayload),
+                occurredAtUtc,
+                Reason: reason,
+                Amount: amount),
             cancellationToken);
     }
 }
