@@ -1,5 +1,4 @@
-using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi;
+using Microsoft.AspNetCore.Mvc;
 using PayLink.Modules.AccountsWallet.Application.DTOs;
 using PayLink.Modules.AccountsWallet.Application.Services;
 using PayLink.Modules.AccountsWallet.Domain.Exceptions;
@@ -22,38 +21,11 @@ public static class WalletsEndpoints
             .WithName("GetMyWalletTransactions");
 
         walletsGroup.MapPost("/top-up/card", TopUpByCardAsync)
-            .WithName("TopUpWalletByCard")
-            .WithOpenApi(operation =>
-            {
-                operation.Parameters ??= new List<IOpenApiParameter>();
-                operation.Parameters ??= new List<IOpenApiParameter>();
-                operation.Parameters.Add(new OpenApiParameter
-                {
-                    Name = IdempotencyKeyHeader,
-                    In = ParameterLocation.Header,
-                    Required = false,
-                    Description = "Optional idempotency key for safe top-up retries.",
-                    Schema = new OpenApiSchema { Type = JsonSchemaType.String }
-                });
-                return operation;
-            });
+            .WithName("TopUpWalletByCard");
 
         endpoints.MapPost("/api/agent/wallets/{id:guid}/top-up", AgentCashTopUpAsync)
             .WithTags("AgentWallets")
-            .WithName("AgentCashTopUp")
-            .WithOpenApi(operation =>
-            {
-                operation.Parameters ??= new List<IOpenApiParameter>();
-                operation.Parameters.Add(new OpenApiParameter
-                {
-                    Name = IdempotencyKeyHeader,
-                    In = ParameterLocation.Header,
-                    Required = false,
-                    Description = "Optional idempotency key for safe agent top-up retries.",
-                    Schema = new OpenApiSchema { Type = JsonSchemaType.String }
-                });
-                return operation;
-            });
+            .WithName("AgentCashTopUp");
 
         return endpoints;
     }
@@ -61,7 +33,8 @@ public static class WalletsEndpoints
     public static async Task<IResult> GetMyWalletAsync(
         HttpContext httpContext,
         WalletQueryAndTopUpService walletService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         var accountId = AuthEndpoints.ResolveAccountId(httpContext.User);
         if (accountId == Guid.Empty)
@@ -131,9 +104,8 @@ public static class WalletsEndpoints
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        var headerKey = httpContext.Request.Headers[IdempotencyKeyHeader].ToString();
-        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(headerKey)
-            ? command with { IdempotencyKey = headerKey }
+        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(idempotencyKey)
+            ? command with { IdempotencyKey = idempotencyKey }
             : command;
 
         try
@@ -152,7 +124,8 @@ public static class WalletsEndpoints
         HttpContext httpContext,
         AgentCashTopUpCommand command,
         WalletQueryAndTopUpService walletService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         var agentId = AuthEndpoints.ResolveAccountId(httpContext.User);
         if (agentId == Guid.Empty)
@@ -165,9 +138,8 @@ public static class WalletsEndpoints
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        var headerKey = httpContext.Request.Headers[IdempotencyKeyHeader].ToString();
-        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(headerKey)
-            ? command with { IdempotencyKey = headerKey }
+        var effectiveCommand = string.IsNullOrWhiteSpace(command.IdempotencyKey) && !string.IsNullOrWhiteSpace(idempotencyKey)
+            ? command with { IdempotencyKey = idempotencyKey }
             : command;
 
         try
