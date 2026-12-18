@@ -28,8 +28,8 @@
   - Add v2 routes, renamed JSON fields, integer piasters, HMAC-SHA256 verification, and delay/outage toggles.
   - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
 
-- [ ] **YO-04 — API host and OpenAPI**
-  - Status: IN PROGRESS — API host uses the current `develop` composition root, registers AccountsWallet, BillerCatalog, BillerIntegration persistence, PaymentProcessing, Notifications, and Reconciliation; enables JWT bearer, Problem Details, and OpenAPI with a bearer security scheme and documented `Idempotency-Key` headers. FeesCommissions and FraudChecks registrations plus Payments, Support, Fees, and Fraud endpoint maps have now been integrated from the owners' existing contracts. A provider-specific IBillerGateway adapter and Fees/Fraud schema migrations are still unavailable, so full bill-payment/admin runtime acceptance remains pending.
+- [x] **YO-04 — API host and OpenAPI**
+  - Status: DONE — API host registers all eight modules, configures JWT bearer/RBAC and Problem Details, applies all available development migrations and seeders, and exposes the mapped endpoint groups. CI run `50310460732` passed the full-stack Compose smoke test, verified `/openapi/v1.json` contains at least 20 operations plus the JWT Bearer scheme and `Idempotency-Key` header, and completed the authentication smoke test. BillerIntegration registers the ElectroCo (v1/v2), AquaCo, and TopUpNet adapters through `IBillerGateway`.
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
@@ -39,7 +39,7 @@
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [ ] **YO-06 — Thin React UI**
-  - Status: IN PROGRESS — Expanded the React console to cover every currently mapped API endpoint: health, auth and account verification, customer wallet and agent cash top-up, public and admin biller/service CRUD, payment/refund, support, reconciliation upload/reports/totals, audit logs, fees, and fraud controls. Corrected fee and fraud update payloads to match their request DTOs and added the missing admin/agent actions. CI run `50306738559` passed the Frontend job (`npm ci`, `npm run lint`, and `npm run build`). Live API happy-path validation is still required; bill payment runtime acceptance also depends on a configured biller gateway.
+  - Status: IN PROGRESS — React console covers all currently mapped operational endpoints: health, auth/account verification, customer wallet and agent cash top-up, public/admin biller and service CRUD, inquiry/payment/status/refund, support, reconciliation upload/reports/totals, audit logs, fees, and fraud controls. Request payloads are aligned with the backend DTOs, top-up idempotency keys are generated and sent in the expected header/body, and absolute API URLs are now accepted by the request-path control. CI run `50310460732` passed `npm ci`, lint, production build, and the full-stack Compose/OpenAPI/auth smoke checks. Browser-driven happy-path and failed-payment/refund execution against the running API still needs explicit end-to-end validation.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
