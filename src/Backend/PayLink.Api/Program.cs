@@ -151,6 +151,10 @@ app.MapReconciliationEndpoints();
 app.MapAuthEndpoints();
 app.MapWalletsEndpoints();
 app.MapBillersEndpoints();
+app.MapPaymentsEndpoints();
+app.MapSupportEndpoints();
+app.MapFeesEndpoints();
+app.MapFraudEndpoints();
 
 app.Run();
 
