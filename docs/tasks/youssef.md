@@ -39,7 +39,7 @@
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [ ] **YO-06 — Thin React UI**
-  - Status: IN PROGRESS — Added a responsive API-driven console for auth, wallet, billers, payments, support, reconciliation, and admin actions in the consolidated frontend; frontend lint/build passed. Payment/support/admin routes are now mapped in the API host; full demo flows remain pending a provider-specific biller adapter and Fees/Fraud schema migrations.
+  - Status: IN PROGRESS — Reviewed the latest `develop` frontend and aligned the React console with the current API contracts: registration payload, login token auto-application, wallet top-up idempotency payload/header, bill inquiry inputs, payment amount/inputs, and existing payment, support, reconciliation, biller, fee, and fraud routes. The frontend still needs lint/build and end-to-end validation against the running API; bill payment runtime acceptance also depends on a configured biller gateway.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 
