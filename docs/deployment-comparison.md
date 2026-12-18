@@ -1,5 +1,7 @@
 # PayLink Deployment Options
 
+For the concrete local deployment, health-check, and rollback commands, see [Local deployment and rollback](local-deployment.md).
+
 ## Executive comparison
 
 | Criterion | Local Docker Compose | Cloud VM | Managed containers |
