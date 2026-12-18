@@ -84,7 +84,7 @@ docker build -t paylink-topupnet ./mock-billers/TopUpNet
 docker build -t paylink-smsgateway ./mock-billers/SmsGateway
 ```
 
-The services are not added to the root Docker Compose file in this change; Compose wiring remains a separate integration step.
+All four services are wired into the root Docker Compose stack. Start them with `docker compose up --build`; the root README documents the full local environment.
 
 ## Integration tests
 
