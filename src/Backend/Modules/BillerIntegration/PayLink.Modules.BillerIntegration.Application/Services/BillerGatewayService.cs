@@ -28,18 +28,12 @@ public sealed class BillerGatewayService(
         try
         {
             var outcome = await adapter.PayAsync(request, cancellationToken);
-            var transaction = new BillerTransaction(Guid.NewGuid(), request.PaymentReference, request.BillerCode.Trim().ToUpperInvariant(), request.ServiceCode.Trim().ToUpperInvariant(), adapter.BillerCode, request.Amount, clock.UtcNow.UtcDateTime);
-            transaction.RecordOutcome(ToTransactionStatus(outcome.Status), outcome.BillerReference, outcome.Message, clock.UtcNow.UtcDateTime);
-            if (outcome.Status == BillerPaymentStatus.Unknown)
-            {
-                ScheduleRetries(transaction, clock.UtcNow.UtcDateTime);
-            }
-            await repository.AddTransactionAsync(transaction, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
+            await RecordTransactionAsync(request, adapter, outcome.Status, outcome.BillerReference, outcome.Message, cancellationToken);
             return OperationResult<BillerPaymentResult>.Success(outcome);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
+            await RecordTransactionAsync(request, adapter, BillerPaymentStatus.Unknown, null, ex.Message, cancellationToken);
             return OperationResult<BillerPaymentResult>.Failure("BILLER_TIMEOUT", ex.Message);
         }
     }
@@ -67,5 +61,15 @@ public sealed class BillerGatewayService(
         transaction.ScheduleStatusRetry(1, nowUtc.AddMinutes(1));
         transaction.ScheduleStatusRetry(2, nowUtc.AddMinutes(5));
         transaction.ScheduleStatusRetry(3, nowUtc.AddMinutes(15));
+    }
+
+    private async Task RecordTransactionAsync(BillerPaymentRequest request, IBillerAdapter adapter, BillerPaymentStatus status, string? billerReference, string? message, CancellationToken cancellationToken)
+    {
+        var nowUtc = clock.UtcNow.UtcDateTime;
+        var transaction = new BillerTransaction(Guid.NewGuid(), request.PaymentReference, request.BillerCode.Trim().ToUpperInvariant(), request.ServiceCode.Trim().ToUpperInvariant(), adapter.BillerCode, request.Amount, nowUtc);
+        transaction.RecordOutcome(ToTransactionStatus(status), billerReference, message, nowUtc);
+        if (status == BillerPaymentStatus.Unknown) ScheduleRetries(transaction, nowUtc);
+        await repository.AddTransactionAsync(transaction, cancellationToken);
+        await repository.SaveChangesAsync(cancellationToken);
     }
 }

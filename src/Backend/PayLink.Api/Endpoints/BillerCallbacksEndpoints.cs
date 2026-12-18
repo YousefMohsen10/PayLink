@@ -1,5 +1,6 @@
 using PayLink.Modules.BillerIntegration.Application.DTOs;
 using PayLink.Modules.BillerIntegration.Application.Services;
+using PayLink.BuildingBlocks.Application.Contracts.BillerIntegration;
 using PayLink.Modules.PaymentProcessing.Application.Services;
 
 namespace PayLink.Api.Endpoints;
@@ -12,6 +13,9 @@ public static class BillerCallbacksEndpoints
             .AllowAnonymous()
             .WithTags("BillerCallbacks")
             .WithName("HandleTopUpNetCallback");
+        endpoints.MapPost("/api/admin/billers/retries/run", RunDueRetriesAsync)
+            .WithTags("AdminBillers")
+            .WithName("RunDueBillerRetries");
         return endpoints;
     }
 
@@ -41,5 +45,25 @@ public static class BillerCallbacksEndpoints
         }
 
         return Results.Ok(new { duplicate = callback.IsDuplicate });
+    }
+
+    public static async Task<IResult> RunDueRetriesAsync(
+        HttpContext context,
+        BillerRetryService retries,
+        PaymentOrchestratorService payments,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(AuthEndpoints.ResolveRole(context.User), "Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.StatusCode(AuthEndpoints.ResolveAccountId(context.User) == Guid.Empty ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden);
+        }
+
+        var results = await retries.ExecuteDueAsync(cancellationToken);
+        foreach (var result in results.Where(result => result.Outcome is BillerPaymentStatus.Completed or BillerPaymentStatus.Failed))
+        {
+            await payments.ResolveAsyncOutcomeAsync(result.PaymentReference, result.Outcome, result.BillerReference, result.Reason, "BillerStatusRetry", cancellationToken);
+        }
+
+        return Results.Ok(results);
     }
 }
