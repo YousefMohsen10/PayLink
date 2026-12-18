@@ -48,8 +48,8 @@
   - Add RabbitMQ and its management configuration; coordinate credentials/connection settings with Sayed.
   - **Done when:** Broker health is visible in Compose and the API/consumers can connect using environment configuration.
 
-- [ ] **YO-08 — Local deploy and rollback**
-  - Status: IN PROGRESS — Added PowerShell deployment/rollback scripts with previous-image snapshots and health verification; full-stack Compose startup and health passed; the latest rollback-script smoke run is pending.
+- [x] **YO-08 — Local deploy and rollback**
+  - Status: DONE — `deploy/deploy-local.ps1` validates Compose, snapshots prior application image tags, builds and deploys the full stack, and waits for `/api/health`; deployment failure attempts automatic restoration. `deploy/rollback.ps1` restores the saved image tags, recreates the stack without rebuilding, and waits for health. CI run `50289750639`, job `Compose startup and deploy rollback`, successfully exercised both scripts end-to-end: deployment reported `PayLink deployment completed and API health check passed`, rollback reported `Rollback completed and API health check passed`, and `/api/health` returned `Healthy` with SQL Server and RabbitMQ both Healthy.
   - Implement `deploy/deploy-local.ps1` and `deploy/rollback.ps1`; tag/retain the previous image, deploy the new stack, and restore on rollback.
   - **Done when:** Both scripts have been exercised end-to-end and check `/api/health` after the operation.
 
