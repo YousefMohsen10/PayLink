@@ -67,4 +67,17 @@ public sealed class PaymentProcessingPersistenceModelTests
         Assert.Contains(services, d => d.ServiceType == typeof(PaymentProcessingDbContext));
         Assert.Contains(services, d => d.ServiceType == typeof(IPaymentRepository));
     }
+
+    [Fact]
+    public void Ef_migrations_exist_and_match_current_model()
+    {
+        var options = new DbContextOptionsBuilder<PaymentProcessingDbContext>()
+            .UseSqlServer("Server=(localdb)\\MSSQLLocalDB;Database=PayLinkTests;Trusted_Connection=True")
+            .Options;
+
+        using var context = new PaymentProcessingDbContext(options);
+
+        Assert.NotEmpty(context.Database.GetMigrations());
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
 }

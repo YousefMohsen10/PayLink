@@ -16,4 +16,7 @@ public sealed record AuditEntry(
     string EntityId,
     string? OldValue,
     string? NewValue,
-    DateTimeOffset OccurredAtUtc);
+    DateTimeOffset OccurredAtUtc,
+    string? Reason = null,
+    decimal? Amount = null,
+    string? IpAddress = null);

@@ -52,4 +52,17 @@ public sealed class FeesCommissionsPersistenceModelTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<FeeAdminConfigurationService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<CommissionSettlementService>());
     }
+
+    [Fact]
+    public void Ef_migrations_exist_and_match_current_model()
+    {
+        var options = new DbContextOptionsBuilder<FeesCommissionsDbContext>()
+            .UseSqlServer("Server=(localdb)\\MSSQLLocalDB;Database=PayLinkTests;Trusted_Connection=True")
+            .Options;
+
+        using var context = new FeesCommissionsDbContext(options);
+
+        Assert.NotEmpty(context.Database.GetMigrations());
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
 }
