@@ -28,12 +28,38 @@ services:
         environment:
             ASPNETCORE_ENVIRONMENT: Development
             ASPNETCORE_HTTP_PORTS: 8080
+            RabbitMQ__Host: rabbitmq
+            RabbitMQ__Port: 5672
+            RabbitMQ__UserName: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
+            RabbitMQ__Password: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+            RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-paylink}
             ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
         depends_on:
             db:
                 condition: service_healthy
+            rabbitmq:
+                condition: service_healthy
         ports:
             - "${BACKEND_PORT:-5080}:8080"
+        restart: unless-stopped
+
+    rabbitmq:
+        image: rabbitmq:3-management
+        environment:
+            RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
+            RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+            RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-paylink}
+        ports:
+            - "${RABBITMQ_PORT:-5672}:5672"
+            - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+        volumes:
+            - rabbitmq_data:/var/lib/rabbitmq
+        healthcheck:
+            test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 20s
         restart: unless-stopped
 
     frontend:
@@ -99,3 +125,4 @@ services:
 
 volumes:
     sqlserver_data:
+    rabbitmq_data:
