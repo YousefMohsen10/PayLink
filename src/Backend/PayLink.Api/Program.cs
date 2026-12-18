@@ -110,14 +110,19 @@ if (app.Environment.IsDevelopment())
     await notificationsDb.Database.MigrateAsync();
     await reconciliationDb.Database.MigrateAsync();
 
-    var passwordHasher = services.GetRequiredService<IPasswordHasher>();
-    var seedPassword = builder.Configuration["DevelopmentSeedPassword"] ?? "PayLink-LocalOnly-2026!";
-    await AccountsWalletSeeder.SeedAsync(
-        accountsWalletDb,
-        _ => passwordHasher.Hash(seedPassword));
-    await BillerCatalogSeeder.SeedAsync(billerCatalogDb);
-    await FeesCommissionsSeeder.SeedAsync(feesCommissionsDb);
-    await FraudChecksSeeder.SeedAsync(fraudChecksDb);
+    // Only the API instance owns development seeding. The dedicated consumer
+    // instances share this database and must not race to insert the same seed rows.
+    if (string.IsNullOrWhiteSpace(consumerRole))
+    {
+        var passwordHasher = services.GetRequiredService<IPasswordHasher>();
+        var seedPassword = builder.Configuration["DevelopmentSeedPassword"] ?? "PayLink-LocalOnly-2026!";
+        await AccountsWalletSeeder.SeedAsync(
+            accountsWalletDb,
+            _ => passwordHasher.Hash(seedPassword));
+        await BillerCatalogSeeder.SeedAsync(billerCatalogDb);
+        await FeesCommissionsSeeder.SeedAsync(feesCommissionsDb);
+        await FraudChecksSeeder.SeedAsync(fraudChecksDb);
+    }
 }
 
 app.MapGet("/", () => Results.Ok(new { service = "PayLink API", status = "Running" }));
