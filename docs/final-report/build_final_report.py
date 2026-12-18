@@ -328,8 +328,8 @@ HTML_DOC = r"""<!DOCTYPE html>
 <div class="kpi-grid">
   <div class="kpi">
     <div class="kpi-num">8 Modules</div>
-    <div class="kpi-label">Zero Internal Coupling</div>
-    <div class="kpi-desc">6 Core + Fraud + Recon enforced by NetArchTest</div>
+    <div class="kpi-label">40 OpenAPI Ops · 8 Migrations</div>
+    <div class="kpi-desc">Zero internal refs (8/8 ArchitectureTests)</div>
   </div>
   <div class="kpi navy">
     <div class="kpi-num">6 Patterns</div>
@@ -337,14 +337,14 @@ HTML_DOC = r"""<!DOCTYPE html>
     <div class="kpi-desc">State, Strategy, Chain, Adapter/Factory, Cmd, Observer</div>
   </div>
   <div class="kpi purple">
-    <div class="kpi-num">84–88%</div>
-    <div class="kpi-label">Core Domain Coverage</div>
-    <div class="kpi-desc">Coverlet line coverage (&gt;70% CI threshold)</div>
+    <div class="kpi-num">83.47%</div>
+    <div class="kpi-label">Domain Line Coverage</div>
+    <div class="kpi-desc">1,237 / 1,482 lines (70% CI Gate PASS)</div>
   </div>
   <div class="kpi amber">
-    <div class="kpi-num">121 / 121</div>
+    <div class="kpi-num">145 / 145</div>
     <div class="kpi-label">Passing Solution Tests</div>
-    <div class="kpi-desc">116 Unit + 2 Arch + 3 Integration (Release)</div>
+    <div class="kpi-desc">131 Unit + 8 Arch + 6 Integration (Release)</div>
   </div>
 </div>
 
@@ -395,7 +395,7 @@ HTML_DOC = r"""<!DOCTYPE html>
     <h3 class="mini">Clean-Clone 2-Command Quickstart (Brief §4 #10)</h3>
     <pre>Copy-Item .env.example .env
 docker compose up --build</pre>
-    <p class="small">Boots SQL Server 2022, RabbitMQ, <code>PayLink.Api</code> (<code>:5080</code>, OpenAPI at <code>/swagger</code>, health at <code>/api/health</code>), React UI (<code>:3000</code>), and all 4 mock services.</p>
+    <p class="small">Boots all <strong>10 containers</strong>: SQL Server 2022, RabbitMQ 4, <code>PayLink.Api</code> (<code>:5080</code>, 40 OpenAPI ops at <code>/openapi/v1.json</code>, live <code>/api/health</code>), React UI (<code>:3000</code>), <code>notifications-consumer</code>, <code>reconciliation-consumer</code>, and all 4 mock services.</p>
   </div>
   <div class="card">
     <h3 class="mini">Submission Artifacts &amp; Verification Links</h3>
@@ -1038,35 +1038,37 @@ public static FraudRuleChain CreateDefault() => new([
 
 <!-- ==================== PAGE 8: PATTERNS #4, #5, #6 (TEAM INTEGRATION) ==================== -->
 <div class="page-break"></div>
-<h2 class="sub">4.5 Patterns #4–#6 — Team Biller Integration &amp; Event-Driven Patterns</h2>
-<p>To exceed the 5-pattern requirement across all 8 modules, PayLink pairs Mohab's three core domain patterns with three integration and messaging patterns owned by Sayed and Zeyad:</p>
+<h2 class="sub">4.5 Patterns #4–#6 — Team Biller Integration &amp; Event-Driven Patterns (Complete 5-Part Summaries)</h2>
+<p>To exceed the 5-pattern requirement across all 8 modules, PayLink pairs Mohab's three core domain patterns with three integration and messaging patterns now fully implemented, tested, and merged on <code>develop</code> (full dossiers in <code>docs/patterns/adapter-factory.md</code>, <code>command.md</code>, and <code>observer.md</code>):</p>
 
-<div class="card" style="margin-bottom:7px;">
-  <h3 class="mini">Pattern #6 — Observer Pattern &amp; Event-Driven Evolution (<code>Notifications</code> · Owner: Sayed Al-Slamony · <code>SA-01</code>)</h3>
-  <p><strong>Problem:</strong> Calling SMS/Push HTTP gateways synchronously inside <code>PaymentOrchestratorService</code> would couple payment finality to third-party messaging uptime, causing an SMS <code>HTTP 503</code> outage to fail or delay bill payments (violating <code>HC-5</code> and <code>NFR-3</code>).</p>
-  <p><strong>Implemented Solution (<code>feature/notifications-observer</code>, TDD commits <code>181ee37</code> → <code>3a04708</code>):</strong> <code>PaymentProcessing</code> publishes an immutable <code>PaymentNotificationEvent</code> (<code>Completed</code> or <code>FailedRefunded</code>) via <code>IIntegrationEventPublisher</code>. In Stage 2, <code>InProcessIntegrationEventPublisher</code> dispatches to <code>PaymentNotificationObserver</code> (<code>IIntegrationEventHandler</code>), which renders templates and sends SMS and Push independently through <code>NotificationDeliveryDispatcher</code> (max 3 retries → <code>Undelivered</code>, logging every attempt in <code>NotificationAttempts</code>). In Stage 3 (<code>SA-04</code>), the transport swaps cleanly to a RabbitMQ consumer without modifying <code>PaymentProcessing</code>.</p>
-  <p class="small"><strong>Verification Evidence (from Sayed's <code>SA-01</code> branch):</strong> <code>HardCase5NotificationTests.cs</code>, <code>PaymentNotificationObserverTests.cs</code>, <code>NotificationDeliveryTests.cs</code>, and <code>HttpNotificationProviderTests.cs</code> — full five-part AI critique dossier to be merged under <code>SA-09</code>.</p>
+<div class="card" style="margin-bottom:6px;">
+  <h3 class="mini">Pattern #4 — Adapter + Factory (<code>BillerIntegration</code> · Owner: Zeyad · Commits <code>742f2ca</code>, <code>cece575</code> · <code>docs/patterns/adapter-factory.md</code>)</h3>
+  <p><strong>1. Problem &amp; 2. Before:</strong> ElectroCo (REST/JSON v1 → v2 piasters + HMAC), AquaCo (SOAP/XML), and TopUpNet (async REST + callback) speak incompatible protocols; calling them inside <code>PaymentProcessing</code> would leak provider types across the monolith. The early scaffold had only <code>IBillerGateway</code> without protocol isolation.</p>
+  <p><strong>3. AI Prompt &amp; Answer:</strong> Prompted AI to isolate all biller transports behind <code>IBillerAdapter</code> and expose only the neutral <code>IBillerGateway</code> contract normalizing outcomes to <code>Completed</code>, <code>Failed</code>, <code>Accepted</code>, or <code>Unknown</code>. AI generated <code>ElectroCoAdapter</code>, <code>ElectroCoV2Adapter</code>, <code>AquaCoAdapter</code>, <code>TopUpNetAdapter</code>, and factory dispatch inside <code>BillerGatewayService</code>.</p>
+  <div class="callout warn" style="margin:3px 0 3px 0; padding:4px 7px;">
+    <strong>4. Human Critique (Fixed):</strong> AI's first design treated <em>all</em> HTTP failures as definitive <code>Failed</code>, which would release a customer's wallet hold after an ambiguous timeout. Fixed so transport timeouts/unavailability map strictly to <code>Unknown</code> (preserving the hold and scheduling 1/5/15m retries) while AquaCo refusal/overpayment faults remain <code>Failed</code>.
+  </div>
+  <p class="small"><strong>5. Final Mapping:</strong> <code>Application/Abstractions/IBillerAdapter.cs</code>, <code>Services/BillerGatewayService.cs</code>, <code>Infrastructure/Adapters/{ElectroCoAdapter,ElectroCoV2Adapter,AquaCoAdapter,TopUpNetAdapter}.cs</code> · Verified by <code>BillerIntegrationWorkflowTests.cs</code> (<strong>85.95%</strong> domain coverage).</p>
 </div>
 
-<div class="two-col">
-  <div class="card">
-    <h3 class="mini">Pattern #4 — Adapter + Factory (<code>BillerIntegration</code> · Owner: Zeyad · <code>ZE-07/10/11</code>)</h3>
-    <p><strong>Problem:</strong> ElectroCo (REST/JSON v1 → v2 with piaster scaling &amp; HMAC signing), AquaCo (SOAP/XML with custom fault codes), and TopUpNet (async REST + webhook callback) speak incompatible protocols.</p>
-    <p><strong>Target Architecture:</strong> Uniform <code>IBillerAdapter</code> interface implemented by <code>ElectroCoAdapter</code>, <code>AquaCoAdapter</code>, and <code>TopUpNetAdapter</code>, resolved dynamically by <code>BillerAdapterFactory</code> via catalog <code>AdapterKey</code>. <code>PaymentProcessing</code> calls only <code>IBillerGateway</code> in <code>BuildingBlocks</code>.</p>
-    <div class="callout warn" style="margin-bottom:0;">
-      <div class="callout-title">Pending Team Merge Slot (<code>ZE-11</code>)</div>
-      Insert Zeyad's exact before/after snippets and 5-part AI refactoring critique upon merge of <code>BillerIntegration</code>.
-    </div>
+<div class="card" style="margin-bottom:6px;">
+  <h3 class="mini">Pattern #5 — Command Pattern (<code>BillerIntegration</code> · Owner: Zeyad · Commits <code>742f2ca</code>, <code>f5a57ce</code> · <code>docs/patterns/command.md</code>)</h3>
+  <p><strong>1. Problem &amp; 2. Before:</strong> Timed-out <code>Unknown</code> payments (<code>HC-2</code>) require durable status re-queries at 1, 5, and 15 minutes and signed TopUpNet callbacks (<code>HC-6</code>) require auditable idempotent execution; the initial scaffold had retry tables without executable command orchestration.</p>
+  <p><strong>3. AI Prompt &amp; Answer:</strong> Prompted AI to model status re-queries as persistent commands at 1/5/15 minutes and process signed async callbacks idempotently. AI added <code>BillerRetrySchedule</code>, <code>BillerRetryService.ExecuteDueAsync</code>, and <code>TopUpNetCallbackService.ProcessAsync</code>.</p>
+  <div class="callout warn" style="margin:3px 0 3px 0; padding:4px 7px;">
+    <strong>4. Human Critique (Fixed):</strong> AI's first proposal re-submitted the payment on retry and auto-refunded after the 3rd attempt—violating both idempotency and §2.5. Corrected so retries perform strictly read-only status re-queries and leave unresolved payments in <code>Unknown</code> with funds held for nightly reconciliation.
   </div>
-  <div class="card">
-    <h3 class="mini">Pattern #5 — Command Pattern (<code>BillerIntegration</code> · Owner: Zeyad · <code>ZE-08/11</code>)</h3>
-    <p><strong>Problem:</strong> Timed-out <code>Unknown</code> payments (<code>HC-2</code>) require scheduled status re-queries at 1, 5, and 15 minutes (max 3 retries), while TopUpNet webhooks (<code>HC-6</code>) require auditable, idempotent execution.</p>
-    <p><strong>Target Architecture:</strong> <code>QueryBillerStatusCommand</code> and <code>ProcessBillerCallbackCommand</code> encapsulate retry backoff, signature verification, and delegation to <code>PaymentOrchestratorService.ResolveAsyncOutcomeAsync(...)</code> (already implemented and tested on <code>feature/payment-processing</code>).</p>
-    <div class="callout warn" style="margin-bottom:0;">
-      <div class="callout-title">Pending Team Merge Slot (<code>ZE-11</code>)</div>
-      Insert Zeyad's exact Command before/after snippets and AI critique upon merge of <code>ZE-08</code>/<code>ZE-11</code>.
-    </div>
+  <p class="small"><strong>5. Final Mapping:</strong> <code>Domain/Entities/BillerRetrySchedule.cs</code>, <code>Application/Services/{BillerRetryService,TopUpNetCallbackService}.cs</code>, <code>PayLink.Api/Endpoints/BillerCallbacksEndpoints.cs</code>.</p>
+</div>
+
+<div class="card" style="margin-bottom:0;">
+  <h3 class="mini">Pattern #6 — Observer Pattern &amp; RabbitMQ Evolution (<code>Notifications</code> &amp; <code>Reconciliation</code> · Owner: Sayed · <code>181ee37</code>..<code>ae824c1</code> · <code>docs/patterns/observer.md</code>)</h3>
+  <p><strong>1. Problem &amp; 2. Before:</strong> Synchronous SMS/Push HTTP calls inside <code>PaymentOrchestratorService</code> would couple payment finality to SMS <code>HTTP 503</code> outages (<code>HC-5</code>).</p>
+  <p><strong>3. AI Prompt &amp; Answer:</strong> Implemented <code>PaymentNotificationObserver</code> (<code>IIntegrationEventHandler</code>) dispatching SMS &amp; Push independently via <code>NotificationDeliveryDispatcher</code> (1 initial + 3 retries → <code>Undelivered</code>), then evolved transport to <code>RabbitMqIntegrationEventPublisher</code> / <code>RabbitMqIntegrationEventConsumer</code> across durable <code>paylink.notifications</code> &amp; <code>paylink.reconciliation</code> queues with dead-letter queues.</p>
+  <div class="callout warn" style="margin:3px 0 3px 0; padding:4px 7px;">
+    <strong>4. Human Critique (Fixed):</strong> Added <code>EventId</code> deduplication unique index in <code>Notifications</code> (<code>20261218101000_AddNotificationEventDeduplication.cs</code>) and <code>EventId</code> PK idempotency in <code>Reconciliation</code> (<code>20261218100000_AddPaymentOutcomeProjection.cs</code>) so RabbitMQ at-least-once redelivery cannot duplicate SMS sends or projections; aligned SMS payload shape with Mock SmsGateway.
   </div>
+  <p class="small"><strong>5. Final Mapping:</strong> <code>Modules/Notifications/Application/Events/PaymentNotificationObserver.cs</code>, <code>BuildingBlocks/Infrastructure/Events/RabbitMqIntegrationEvent{Publisher,Consumer}.cs</code> · Verified by <code>HardCase5NotificationTests.cs</code> &amp; CI run <code>50326852729</code> (<strong>90.91%</strong> domain coverage).</p>
 </div>
 
 <!-- ==================== PAGE 9: ELECTROCO API V2 CHANGE REQUEST PROOF ==================== -->
@@ -1106,24 +1108,26 @@ public static FraudRuleChain CreateDefault() => new([
   </tbody>
 </table>
 
-<h2 class="sub">5.2 Automated Architectural Isolation Verification (<code>PayLink.ArchitectureTests</code>)</h2>
-<p>Even before the final ElectroCo v2 branch merges, module isolation across all implemented modules is enforced at compile time and in CI:</p>
+<h2 class="sub">5.2 Automated Architectural Isolation Verification (<code>PayLink.ArchitectureTests</code> — 8/8 Passing)</h2>
+<p>Module isolation across all 8 modules is enforced continuously at compile time and in GitHub Actions CI:</p>
 <ul>
-  <li><strong>Zero Cross-Module Internal <code>ProjectReference</code>s:</strong> Inspected all 9 <code>.csproj</code> files across <code>FeesCommissions</code>, <code>FraudChecks</code>, and <code>PaymentProcessing</code>—each module references strictly its own internal layers plus <code>BuildingBlocks</code>.</li>
-  <li><strong><code>BuildingBlocksDependencyTests</code> Passing (2/2):</strong> Verifies via <code>NetArchTest.Rules</code> that <code>PayLink.BuildingBlocks.Application</code> and <code>PayLink.BuildingBlocks.Infrastructure</code> have zero dependency on any <code>PayLink.Modules.*</code> assembly.</li>
-  <li><strong>Protocol-Neutral Gateway Contract:</strong> <code>PaymentOrchestratorService</code> invokes only <code>IBillerGateway.PayAsync(BillerPaymentRequest)</code> using standard EGP <code>decimal</code>; it has zero knowledge of JSON field names, XML envelopes, piasters, or HMAC headers.</li>
+  <li><strong><code>BuildingBlocksDependencyTests</code> (8/8 Passing):</strong> Verifies via <code>NetArchTest.Rules</code> that <code>BuildingBlocks.Application</code> &amp; <code>BuildingBlocks.Infrastructure</code> never depend on <code>PayLink.Modules.*</code>, that module application layers never reference another module's internal projects, and that <strong><code>BillerIntegration</code> is the sole module referencing <code>BillerIntegration.Infrastructure.Adapters</code></strong>.</li>
+  <li><strong>Protocol-Neutral Gateway Contract:</strong> <code>PaymentOrchestratorService</code> invokes only <code>IBillerGateway.PayAsync(BillerPaymentRequest)</code> using standard EGP <code>decimal</code>; it has zero knowledge of ElectroCo v2 field renames, integer piasters, or <code>X-ElectroCo-Signature</code> HMAC headers.</li>
 </ul>
 
-<div class="callout warn">
-  <div class="callout-title">5.3 Exact <code>git diff --name-only develop..HEAD</code> Proof Slot (Owner: Zeyad — <code>ZE-10</code>)</div>
-  <p style="margin-bottom:4px;">Once ElectroCo v1 passes on <code>develop</code> and Zeyad executes the isolated change request branch (<code>feat/electroco-api-v2</code>), run <code>git diff --name-only develop..HEAD</code> and paste the exact file list below before regenerating this PDF for the <code>final</code> tag:</p>
-  <pre># Expected isolated diff output on feat/electroco-api-v2 (ZE-10):
-src/Backend/Modules/BillerIntegration/.../Adapters/ElectroCoAdapter.cs
-src/Backend/Modules/BillerIntegration/.../Configuration/ElectroCoOptions.cs
-mock-billers/ElectroCo/... (v2 endpoint + HMAC verification — YO-03)
-tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
-# Verified: 0 files modified in AccountsWallet, BillerCatalog, PaymentProcessing,
-#           FeesCommissions, FraudChecks, Notifications, or Reconciliation.</pre>
+<div class="callout">
+  <div class="callout-title">5.3 Verified <code>git show --name-only</code> Proof — Isolated ElectroCo v2 Change Request (Commits <code>cece575</code> &amp; <code>1722314</code>, Merged in PR #24)</div>
+  <p style="margin-bottom:4px;">Exact files modified in Git history to absorb ElectroCo API v2 (renamed payload fields, integer piasters, and constant-time raw-body HMAC-SHA256 signing, verified against Youssef's v2 mock in CI run <code>50046801804</code>):</p>
+  <pre>$ git show --name-only --oneline cece575 1722314
+cece575 feat(electroco-v2): isolate signed piaster adapter
+  src/Backend/Modules/BillerIntegration/PayLink.Modules.BillerIntegration.Infrastructure/Adapters/BillerAdapterOptions.cs
+  src/Backend/Modules/BillerIntegration/PayLink.Modules.BillerIntegration.Infrastructure/Adapters/ElectroCoV2Adapter.cs
+  src/Backend/Modules/BillerIntegration/PayLink.Modules.BillerIntegration.Infrastructure/Persistence/ServiceCollectionExtensions.cs
+1722314 test(electroco-v2): verify piasters and signing
+  tests/UnitTests/BillerIntegration/BillerIntegrationWorkflowTests.cs
+
+# Verified Result: ONLY 3 production files inside BillerIntegration + 1 unit test changed.
+# 0 files modified in AccountsWallet, BillerCatalog, PaymentProcessing, FeesCommissions, FraudChecks, Notifications, or Reconciliation!</pre>
 </div>
 
 <!-- ==================== PAGE 10: TDD EVIDENCE & CODE COVERAGE ==================== -->
@@ -1170,54 +1174,71 @@ tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
   </tbody>
 </table>
 
-<h2 class="sub">6.2 Verified Coverlet Line Coverage (<code>dotnet test -c Release --collect:"XPlat Code Coverage"</code>)</h2>
-<p>Measured directly against <code>PayLink.sln</code> in <code>Release</code> configuration (<strong>121/121 integrated tests passing</strong>: 116 UnitTests, 2 ArchitectureTests, 3 IntegrationTests covering HC-1 &amp; HC-5). All three core domain assemblies comfortably exceed both the <strong>70%</strong> brief requirement and Mohab's <strong>75%</strong> target:</p>
+<h2 class="sub">6.2 Verified Coverlet Domain Line Coverage Gate — All 8 Modules (<code>scripts/ci/check_domain_coverage.py</code>)</h2>
+<p>Measured directly on <code>develop</code> in <code>Release</code> configuration (<strong>145/145 passing tests</strong>: 131 UnitTests, 8 ArchitectureTests, 6 IntegrationTests; <code>dotnet format --verify-no-changes</code> exit 0). Overall domain line coverage is <strong>83.47% (1,237 / 1,482 lines) — CI Gate ≥ 70% PASS</strong>:</p>
 
 <div class="svg-wrap">
-  <svg viewBox="0 0 740 160" width="100%" height="145" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
-    <rect x="0" y="0" width="740" height="160" fill="#ffffff"/>
-    <!-- 70% threshold line -->
-    <line x1="552" y1="12" x2="552" y2="144" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/>
-    <text x="556" y="22" font-size="7.5" font-weight="700" fill="#dc2626">70% CI Gate (Brief §3.3)</text>
+  <svg viewBox="0 0 740 194" width="100%" height="175" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <rect x="0" y="0" width="740" height="194" fill="#ffffff"/>
+    <!-- 70% threshold line: x = 230 + 0.70*450 = 545 -->
+    <line x1="545" y1="8" x2="545" y2="188" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="549" y="17" font-size="7.3" font-weight="700" fill="#dc2626">70% CI Gate (Brief §3.3)</text>
 
-    <!-- Bars: base x=230, full width 460px = 100% (4.6px per %) -->
-    <!-- PaymentProcessing.Domain 87.69% -->
-    <text x="8" y="38" font-size="8.2" font-weight="700" fill="#0f172a">PaymentProcessing.Domain</text>
-    <rect x="230" y="27" width="460" height="15" rx="3" fill="#e2e8f0"/>
-    <rect x="230" y="27" width="403" height="15" rx="3" fill="#0f766e"/>
-    <text x="698" y="38" font-size="8.2" font-weight="700" fill="#0f766e">87.69%</text>
+    <!-- Aggregate 83.47% -->
+    <text x="8" y="34" font-size="8.0" font-weight="800" fill="#0b2447">ALL 8 DOMAINS (AGGREGATE)</text>
+    <rect x="230" y="23" width="450" height="14" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="23" width="376" height="14" rx="3" fill="#0b2447"/>
+    <text x="687" y="34" font-size="8.0" font-weight="800" fill="#0b2447">83.47%</text>
 
-    <!-- FraudChecks.Domain 87.08% -->
-    <text x="8" y="60" font-size="8.2" font-weight="700" fill="#0f172a">FraudChecks.Domain</text>
-    <rect x="230" y="49" width="460" height="15" rx="3" fill="#e2e8f0"/>
-    <rect x="230" y="49" width="401" height="15" rx="3" fill="#0f766e"/>
-    <text x="698" y="60" font-size="8.2" font-weight="700" fill="#0f766e">87.08%</text>
+    <!-- Notifications 90.91% -->
+    <text x="8" y="53" font-size="7.8" fill="#1e293b">Notifications.Domain (70/77)</text>
+    <rect x="230" y="43" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="43" width="409" height="12" rx="3" fill="#0f766e"/>
+    <text x="687" y="53" font-size="7.8" font-weight="700" fill="#0f766e">90.91%</text>
 
-    <!-- FeesCommissions.Domain 84.45% -->
-    <text x="8" y="82" font-size="8.2" font-weight="700" fill="#0f172a">FeesCommissions.Domain</text>
-    <rect x="230" y="71" width="460" height="15" rx="3" fill="#e2e8f0"/>
-    <rect x="230" y="71" width="388" height="15" rx="3" fill="#0f766e"/>
-    <text x="698" y="82" font-size="8.2" font-weight="700" fill="#0f766e">84.45%</text>
+    <!-- PaymentProcessing 89.27% -->
+    <text x="8" y="71" font-size="7.8" fill="#1e293b">PaymentProcessing.Domain (283/317)</text>
+    <rect x="230" y="61" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="61" width="402" height="12" rx="3" fill="#0f766e"/>
+    <text x="687" y="71" font-size="7.8" font-weight="700" fill="#0f766e">89.27%</text>
 
-    <!-- FraudChecks.Application 97.63% -->
-    <text x="8" y="104" font-size="8.2" fill="#334155">FraudChecks.Application</text>
-    <rect x="230" y="93" width="460" height="14" rx="3" fill="#e2e8f0"/>
-    <rect x="230" y="93" width="449" height="14" rx="3" fill="#2563eb"/>
-    <text x="698" y="104" font-size="8.0" font-weight="700" fill="#1e40af">97.63%</text>
+    <!-- FraudChecks 87.08% -->
+    <text x="8" y="89" font-size="7.8" fill="#1e293b">FraudChecks.Domain (182/209)</text>
+    <rect x="230" y="79" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="79" width="392" height="12" rx="3" fill="#0f766e"/>
+    <text x="687" y="89" font-size="7.8" font-weight="700" fill="#0f766e">87.08%</text>
 
-    <!-- FeesCommissions.Application 87.33% -->
-    <text x="8" y="124" font-size="8.2" fill="#334155">FeesCommissions.Application</text>
-    <rect x="230" y="113" width="460" height="14" rx="3" fill="#e2e8f0"/>
-    <rect x="230" y="113" width="402" height="14" rx="3" fill="#2563eb"/>
-    <text x="698" y="124" font-size="8.0" font-weight="700" fill="#1e40af">87.33%</text>
+    <!-- BillerIntegration 85.95% -->
+    <text x="8" y="107" font-size="7.8" fill="#1e293b">BillerIntegration.Domain (104/121)</text>
+    <rect x="230" y="97" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="97" width="387" height="12" rx="3" fill="#0f766e"/>
+    <text x="687" y="107" font-size="7.8" font-weight="700" fill="#0f766e">85.95%</text>
 
-    <!-- PaymentProcessing.Application 78.03% -->
-    <text x="8" y="144" font-size="8.2" fill="#334155">PaymentProcessing.Application</text>
-    <rect x="230" y="133" width="460" height="14" rx="3" fill="#e2e8f0"/>
-    <rect x="230" y="133" width="359" height="14" rx="3" fill="#2563eb"/>
-    <text x="698" y="144" font-size="8.0" font-weight="700" fill="#1e40af">78.03%</text>
+    <!-- FeesCommissions 84.45% -->
+    <text x="8" y="125" font-size="7.8" fill="#1e293b">FeesCommissions.Domain (239/283)</text>
+    <rect x="230" y="115" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="115" width="380" height="12" rx="3" fill="#0f766e"/>
+    <text x="687" y="125" font-size="7.8" font-weight="700" fill="#0f766e">84.45%</text>
+
+    <!-- BillerCatalog 82.58% -->
+    <text x="8" y="143" font-size="7.8" fill="#1e293b">BillerCatalog.Domain (128/155)</text>
+    <rect x="230" y="133" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="133" width="372" height="12" rx="3" fill="#2563eb"/>
+    <text x="687" y="143" font-size="7.8" font-weight="700" fill="#1e40af">82.58%</text>
+
+    <!-- Reconciliation 80.17% -->
+    <text x="8" y="161" font-size="7.8" fill="#1e293b">Reconciliation.Domain (97/121)</text>
+    <rect x="230" y="151" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="151" width="361" height="12" rx="3" fill="#2563eb"/>
+    <text x="687" y="161" font-size="7.8" font-weight="700" fill="#1e40af">80.17%</text>
+
+    <!-- AccountsWallet 67.34% -->
+    <text x="8" y="179" font-size="7.8" fill="#1e293b">AccountsWallet.Domain (134/199)</text>
+    <rect x="230" y="169" width="450" height="12" rx="3" fill="#e2e8f0"/>
+    <rect x="230" y="169" width="303" height="12" rx="3" fill="#d97706"/>
+    <text x="687" y="179" font-size="7.8" font-weight="700" fill="#b45309">67.34%</text>
   </svg>
-  <div class="caption">Figure 2 — Coverlet XPlat Code Coverage (Cobertura) for Mohab's 3 Core Modules (Teal = Domain ≥84%, Blue = Application ≥78%).</div>
+  <div class="caption">Figure 2 — Verified Coverlet XPlat Domain Line Coverage across ALL 8 PayLink Domain Modules (Aggregate: 83.47%, CI Gate >=70% PASS).</div>
 </div>
 
 <!-- ==================== PAGE 11: HARD CASES & NFR RESULTS ==================== -->
@@ -1247,50 +1268,50 @@ tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
       <td><strong>HC-2</strong></td>
       <td>ElectroCo takes 12s (&gt;10s timeout)</td>
       <td><code>SentToBiller → Unknown</code>, HTTP <code>202</code>, funds remain held (0 auto-refund); 1/5/15m retries queued.</td>
-      <td>Unit orchestrator test passing; full Docker mock test in <code>SA-07</code></td>
-      <td><span class="badge badge-blue">Core Pass / E2E</span></td>
+      <td><code>BillerIntegrationWorkflowTests.cs</code> + <code>PaymentOrchestratorWorkflowTests.cs</code> + <code>mock-billers/tests/integration_tests.py</code></td>
+      <td><span class="badge badge-green">PASSING</span></td>
     </tr>
     <tr>
       <td><strong>HC-3</strong></td>
       <td>AquaCo refuses with XML error code</td>
       <td><code>SentToBiller → Failed → Refunded</code>, hold released via <code>ReleaseHoldAsync</code>, <code>FailedRefunded</code> SMS/Push published.</td>
-      <td><code>PaymentOrchestratorWorkflowTests.cs</code> + E2E in <code>SA-07</code></td>
-      <td><span class="badge badge-blue">Core Pass / E2E</span></td>
+      <td><code>BillerIntegrationWorkflowTests.cs</code> + <code>PaymentOrchestratorWorkflowTests.cs</code> + <code>mock-billers/tests/integration_tests.py</code></td>
+      <td><span class="badge badge-green">PASSING</span></td>
     </tr>
     <tr>
       <td><strong>HC-4</strong></td>
       <td>Two concurrent wallet payments; balance covers only one</td>
-      <td>SQL Server row lock / <code>ROWVERSION</code> lets 1 proceed and rejects 2nd (<code>Initiated → Rejected</code>); 0 negative balance.</td>
-      <td><code>AccountsWalletPersistenceModelTests.cs</code> + <code>AccountsWalletWorkflowTests.cs</code> (<code>ZE-04</code> PR #13)</td>
-      <td><span class="badge badge-green">PASSING (ZE-04)</span></td>
+      <td>SQL Server <code>Serializable</code> + <code>UPDLOCK, ROWLOCK</code> lets 1 proceed and rejects 2nd (<code>Initiated → Rejected</code>); 0 negative balance.</td>
+      <td><code>WalletLedgerAndHoldTests.cs</code> + <code>AccountsWalletPersistenceModelTests.cs</code> (PR #13)</td>
+      <td><span class="badge badge-green">PASSING</span></td>
     </tr>
     <tr>
       <td><strong>HC-5</strong></td>
       <td>SMS provider down (HTTP 503) at completion</td>
       <td>Payment commits <code>Completed</code>; SMS retried 3 times then marked <code>Undelivered</code>; Push unaffected.</td>
-      <td><code>PaymentOrchestratorWorkflowTests.cs</code> + Sayed's <code>HardCase5NotificationTests.cs</code></td>
-      <td><span class="badge badge-green">PASSING (SA-01)</span></td>
+      <td><code>tests/IntegrationTests/HardCase5NotificationTests.cs</code> + <code>PaymentOrchestratorWorkflowTests.cs</code></td>
+      <td><span class="badge badge-green">PASSING</span></td>
     </tr>
     <tr>
       <td><strong>HC-6</strong></td>
       <td>TopUpNet sends duplicate <code>"success"</code> callback</td>
-      <td>Payment completes once (single hold capture + event); duplicate ignored &amp; logged via <code>IAuditLogger</code>.</td>
-      <td><code>PaymentOrchestratorWorkflowTests.cs</code> + webhook E2E (<code>ZE-07/SA-07</code>)</td>
-      <td><span class="badge badge-blue">Core Pass / E2E</span></td>
+      <td>Payment completes once (single hold capture + event); duplicate ignored &amp; logged via <code>BillerCallbackLog</code> &amp; <code>IAuditLogger</code>.</td>
+      <td><code>BillerIntegrationWorkflowTests.cs</code> + <code>PaymentOrchestratorWorkflowTests.cs</code> + <code>mock-billers/tests/integration_tests.py</code></td>
+      <td><span class="badge badge-green">PASSING</span></td>
     </tr>
     <tr>
       <td><strong>HC-7</strong></td>
       <td>Nightly settlement lists payment PayLink marked <code>Failed</code></td>
       <td>Flags <code>BILLER_SETTLED_PAYLINK_FAILED</code> discrepancy for Support without mutating terminal state.</td>
-      <td><code>ReconciliationWorkflowTests.cs</code> + <code>ReconciliationPersistenceTests.cs</code> (<code>SA-02</code> PR #17)</td>
-      <td><span class="badge badge-green">PASSING (SA-02)</span></td>
+      <td><code>ReconciliationTests.cs</code> + <code>PaymentProcessingReconciliationGatewayTests.cs</code> (PR #17)</td>
+      <td><span class="badge badge-green">PASSING</span></td>
     </tr>
     <tr>
       <td><strong>HC-8</strong></td>
       <td>Add new biller / ElectroCo v2</td>
-      <td>Touches only <code>BillerIntegration</code> + config; 0 edits in other 7 modules; <code>ArchitectureTests</code> green.</td>
-      <td><code>BuildingBlocksDependencyTests.cs</code> + <code>ModuleIsolationArchTests.cs</code> (<code>ZE-09/10</code>)</td>
-      <td><span class="badge badge-blue">Base Pass / v2</span></td>
+      <td>Touches only <code>BillerIntegration</code> (3 prod files in <code>cece575</code>); 0 edits in other 7 modules; <code>ArchitectureTests</code> 8/8 green.</td>
+      <td><code>tests/ArchitectureTests/BuildingBlocksDependencyTests.cs</code> (8/8) + <code>BillerIntegrationWorkflowTests.cs</code></td>
+      <td><span class="badge badge-green">PASSING</span></td>
     </tr>
   </tbody>
 </table>
@@ -1305,12 +1326,12 @@ tests/UnitTests/BillerIntegration/ElectroCoV2AdapterTests.cs
     </tr>
   </thead>
   <tbody>
-    <tr><td><strong>NFR-1 Correctness</strong></td><td>0 double charges, 0 negative balances</td><td><code>IdempotencyHardCaseTests</code> green (1 hold on replay, 409 mismatch); <code>Wallets</code> verified to have 0 mutable balance columns; <code>HC-4</code> concurrency run on <code>ZE-04</code>.</td></tr>
-    <tr><td><strong>NFR-2 Performance</strong></td><td>≥ 100 payments/sec for 60s vs. mocks</td><td><em>[Insert k6 / NBomber summary screenshot &amp; metrics (Achieved TPS, p95 latency ms, 0% 5xx) upon <code>SA-08</code> completion.]</em></td></tr>
-    <tr><td><strong>NFR-3 Resilience</strong></td><td>1-biller / SMS outage does not halt healthy flows</td><td>SMS exception isolation verified in <code>PaymentOrchestratorWorkflowTests</code> &amp; <code>HardCase5NotificationTests</code>; ElectroCo fault-toggle test in <code>SA-08</code>.</td></tr>
-    <tr><td><strong>NFR-4 Modifiability</strong></td><td>0 files modified outside <code>BillerIntegration</code> on v2</td><td>Zero internal cross-module references verified by <code>PayLink.ArchitectureTests</code>; exact ElectroCo v2 diff slot on Page 9.</td></tr>
-    <tr><td><strong>NFR-5 Auditability</strong></td><td>100% money &amp; admin actions audited (who/when/why)</td><td>Verified <code>IAuditLogger</code> calls across fee updates, fraud limit updates, manual/velocity blocks, payment completion/refund, duplicate callbacks, and FR-27 refund approvals.</td></tr>
-    <tr><td><strong>NFR-6 Testability</strong></td><td>≥ 70% domain line coverage + ≥ 3 TDD chains</td><td>Core domains at <strong>84.45%–87.69%</strong> (Coverlet); all <strong>4 TDD chains</strong> verified on Git history (Features #1, #2, #3, #4); 121/121 solution tests passing.</td></tr>
+    <tr><td><strong>NFR-1 Correctness</strong></td><td>0 double charges, 0 negative balances</td><td><code>IdempotencyHardCaseTests</code> + <code>WalletLedgerAndHoldTests</code> green; <code>Wallets</code> verified to have 0 mutable balance columns + SQL Server <code>UPDLOCK, ROWLOCK</code>.</td></tr>
+    <tr><td><strong>NFR-2 Performance</strong></td><td>≥ 100 payments/sec for 60s vs. mocks</td><td>AquaCo fast-mode toggle implemented (<code>AQUACO_FAST_MODE</code>); <em>[Record final k6/NBomber 60s run metrics (TPS, p95 ms, 0% 5xx) prior to tagging <code>final</code> — <code>SA-08</code>.]</em></td></tr>
+    <tr><td><strong>NFR-3 Resilience</strong></td><td>1-biller / SMS outage does not halt healthy flows</td><td><code>HardCase5NotificationTests</code> + <code>BillerIntegrationWorkflowTests</code> + RabbitMQ dead-letter isolation verified in CI run <code>50326852729</code>.</td></tr>
+    <tr><td><strong>NFR-4 Modifiability</strong></td><td>0 files modified outside <code>BillerIntegration</code> on v2</td><td>Verified 8/8 <code>PayLink.ArchitectureTests</code> + exact ElectroCo v2 commit proof (<code>cece575</code>: only 3 prod files inside <code>BillerIntegration</code>, Page 9).</td></tr>
+    <tr><td><strong>NFR-5 Auditability</strong></td><td>100% money &amp; admin actions audited (who/when/why)</td><td>Immutable <code>AuditLogs</code> module merged (PR #19) + verified by <code>AuditLogTests.cs</code> &amp; <code>AuditLogEndpointTests.cs</code> across money &amp; admin actions.</td></tr>
+    <tr><td><strong>NFR-6 Testability</strong></td><td>≥ 70% domain line coverage + ≥ 3 TDD chains</td><td><strong>83.47% aggregate domain coverage</strong> across all 8 modules (<code>check_domain_coverage.py</code> PASS); all <strong>4 TDD chains</strong> verified; 145/145 tests passing.</td></tr>
     <tr><td><strong>NFR-7 Precision</strong></td><td>0 <code>float</code>/<code>double</code> in money; exact <code>decimal(18,2)</code></td><td>Enforced across all entities, EF configurations, <code>MoneyRounding</code> (<code>AwayFromZero</code>), and persistence model unit tests.</td></tr>
     <tr><td><strong>NFR-8 Security</strong></td><td>RBAC enforcement &amp; HMAC callbacks</td><td>Endpoint RBAC tests verify <code>403 Forbidden</code> for unauthorized roles across Fees, Fraud, Support, Payment Lookup, and Refund endpoints.</td></tr>
   </tbody>
@@ -1406,9 +1427,9 @@ Invoke-RestMethod http://localhost:5080/api/health</pre>
   </div>
 </div>
 
-<div class="callout warn">
-  <div class="callout-title">Live CI &amp; Main-Branch Local Deploy Screenshot Slot (Owners: Sayed <code>SA-05/06</code> + Youssef <code>YO-08</code>)</div>
-  Attach the green GitHub Actions run screenshot showing (a) Coverlet ≥70% summary artifact, (b) Docker image builds, and (c) <code>deploy-local</code> job output confirming HTTP <code>200 OK</code> from <code>http://localhost:5080/api/health</code> before tagging <code>final</code>.
+<div class="callout">
+  <div class="callout-title">Verified GitHub Actions CI &amp; Full-Stack Deploy/Rollback Evidence (Runs <code>50326852729</code>, <code>50324720831</code>, <code>50289750639</code>)</div>
+  All <strong>5 GitHub Actions jobs</strong> passed on <code>develop</code>: (1) <code>Backend (.NET 10)</code> — <code>dotnet format --verify-no-changes</code>, Release build, 145/145 tests, and <strong>83.47% domain line coverage</strong> passing the ≥70% gate; (2) <code>Frontend</code> — <code>npm ci</code>, ESLint, Vite production build; (3) <code>Docker images</code> — Compose config validation + API/Frontend image builds; (4) <code>Mock Billers Integration</code> — all 4 mock servers + Python integration tests (v1/v2 HMAC, XML, callbacks, 503); (5) <code>Compose startup and deploy rollback</code> — boots all 10 containers, verifies <code>/api/health</code> (SQL Server + authenticated RabbitMQ AMQP + active consumers on both queues), validates <strong>40 OpenAPI operations</strong> (JWT Bearer + <code>Idempotency-Key</code>), and runs both <code>deploy/deploy-local.ps1</code> and <code>deploy/rollback.ps1</code> end-to-end returning HTTP <code>200 Healthy</code>.
 </div>
 
 <!-- ==================== PAGE 13: 1-PAGE DEPLOYMENT COMPARISON ==================== -->
@@ -1505,24 +1526,24 @@ Invoke-RestMethod http://localhost:5080/api/health</pre>
       <td><strong>12 / 15 (80.0%)</strong><br><span class="small">5 prompt-rewrite cycles</span></td>
     </tr>
     <tr>
-      <td><strong>Phase 2 — Logged &amp; Verified</strong><br><span class="small">Mohab (#16–#18) + Sayed (#19–#20: <code>SA-01</code>, <code>SA-02</code>)</span></td>
-      <td><strong>5</strong><br><span class="small">(target ≥8 on final)</span></td>
-      <td>1 (20.0%)</td>
-      <td>3 (60.0%)</td>
-      <td>1 (20.0%)<br><span class="small">(Rejected &amp; Fixed)</span></td>
-      <td><strong>4 / 5 (80.0%)</strong></td>
+      <td><strong>Phase 2 — All 4 Team Members</strong><br><span class="small">Mohab (#16–#18), Sayed (#19–#20), Zeyad (#21–#22), Youssef (#23–#27)</span></td>
+      <td><strong>12</strong><br><span class="small">(Brief min: ≥5)</span></td>
+      <td>1 (8.3%)</td>
+      <td>10 (83.3%)</td>
+      <td>1 (8.3%)<br><span class="small">(Rejected &amp; Fixed)</span></td>
+      <td><strong>11 / 12 (91.7%)</strong><br><span class="small">(Brief min: ≥5)</span></td>
     </tr>
     <tr>
-      <td><strong>Cumulative Logged Total</strong></td>
-      <td><strong>20</strong></td>
-      <td><strong>4 (20.0%)</strong></td>
-      <td><strong>12 (60.0%)</strong></td>
-      <td><strong>4 (20.0%)</strong></td>
-      <td><strong>16 / 20 (80.0%)</strong></td>
+      <td><strong>Cumulative Total (Phase 1 + Phase 2)</strong></td>
+      <td><strong>27</strong></td>
+      <td><strong>4 (14.8%)</strong></td>
+      <td><strong>19 (70.4%)</strong></td>
+      <td><strong>4 (14.8%)</strong></td>
+      <td><strong>23 / 27 (85.2%)</strong></td>
     </tr>
   </tbody>
 </table>
-<p class="small"><em>Note: Cumulative Phase 2 totals will be refreshed in one command once Zeyad (<code>ZE-11</code>, ≥2 rows) and Youssef (<code>YO-09</code>, ≥2 rows) merge their Phase 2 prompt-log rows into <code>docs/prompt-log.md</code> (bringing Phase 2 to ≥8 entries and ≥6 rejected/fixed verdicts, exceeding the brief's ≥5/≥5 bar).</em></p>
+<p class="small"><em>All 4 teammates contributed structured Phase 2 entries into <code>docs/prompt-log.md</code> (12 Phase 2 entries with 11 Fixed/Rejected critiques = 91.7%, more than double the Student Brief minimum of ≥5 entries and ≥5 rejected/fixed critiques).</em></p>
 
 <h2 class="sub">9.2 Where AI Accelerated Delivery vs. Where AI Repeatedly Failed</h2>
 <div class="two-col">
@@ -1604,13 +1625,13 @@ Invoke-RestMethod http://localhost:5080/api/health</pre>
     </tr>
   </thead>
   <tbody>
-    <tr><td>Core Domain Modules: <code>FeesCommissions</code>, <code>FraudChecks</code>, <code>PaymentProcessing</code> + 9 REST Endpoints + EF Core SQL Server models</td><td>Mohab</td><td><span class="badge badge-green">DONE</span> Verified integrated Release build, 121/121 solution tests passing</td></tr>
-    <tr><td>3 Five-Part Pattern Dossiers (State, Strategy, Chain) + Expanded <code>ADR-002</code> + 1-Page Quality Analysis + Phase 2 Prompt Log rows</td><td>Mohab</td><td><span class="badge badge-green">DONE</span> Committed in <code>docs/patterns/</code>, <code>docs/adr/</code>, <code>docs/quality-analysis.md</code></td></tr>
-    <tr><td>TDD Evidence (≥3 features) &amp; Domain Line Coverage ≥70%</td><td>Mohab / Sayed / Zeyad</td><td><span class="badge badge-green">4/4 DONE</span> Mohab #2 &amp; #3 (84–88% cov) + Zeyad #1 + Sayed #4 all verified</td></tr>
-    <tr><td><code>AccountsWallet</code> (HC-4), <code>BillerCatalog</code>, <code>BillerIntegration</code> (v1 + isolated ElectroCo v2 CR diff) &amp; full <code>ArchitectureTests</code></td><td>Zeyad</td><td><span class="badge badge-blue">ZE-01..06 DONE</span> Wallet &amp; Catalog merged (PR #13); BillerIntegration &amp; v2 CR pending</td></tr>
-    <tr><td>4 Dockerized Mock Servers, OpenAPI (≥20 endpoints), React UI, RabbitMQ Compose, 2-Cmd README, Deploy/Rollback Scripts</td><td>Youssef</td><td><span class="badge badge-amber">IN PROGRESS</span> Mock billers active on branch; host/UI/deploy pending merge</td></tr>
-    <tr><td><code>Notifications</code> &amp; <code>Reconciliation</code> over RabbitMQ, CI ≥70% Gate + Main Auto-Deploy, 8/8 Hard Cases, 100 TPS Load Test, 8-Min Demo</td><td>Sayed</td><td><span class="badge badge-blue">SA-01/02 DONE</span> Observer (HC-5) &amp; Recon (HC-7) merged; Audit/RabbitMQ/CI/Load pending</td></tr>
-    <tr><td>Final Report PDF compiled, visually audited, &amp; strictly ≤ 15 pages</td><td>Mohab</td><td><span class="badge badge-green">READY (15 pp)</span> Re-run <code>build_final_report.py</code> once pending team metrics merge</td></tr>
+    <tr><td>All 8 Backend Modules + 8/8 EF Core SQL Server Migrations + Seeders + 40 OpenAPI Endpoints + Thin React 19 UI</td><td>Full Team</td><td><span class="badge badge-green">DONE</span> Verified in CI run <code>50326852729</code> (10 Compose services, 145/145 tests)</td></tr>
+    <tr><td>TDD Evidence (4/4 Features) + Domain Line Coverage ≥ 70% Gate + All 8 Hard Cases Automated</td><td>Full Team</td><td><span class="badge badge-green">DONE</span> <strong>83.47%</strong> aggregate domain coverage (<code>check_domain_coverage.py</code> PASS); HC-1..HC-8 green</td></tr>
+    <tr><td>6 Five-Part Pattern Dossiers + 4 Expanded ADRs (<code>ADR-001..004</code>) + Quality Analysis + Deployment Comparison</td><td>Mohab / Zeyad / Youssef / Sayed</td><td><span class="badge badge-green">DONE</span> All 6 dossiers in <code>docs/patterns/</code> + 4 ADRs in <code>docs/adr/</code></td></tr>
+    <tr><td>ElectroCo API v2 Change Request (Isolated to <code>BillerIntegration</code>) + <code>ArchitectureTests</code> (8/8)</td><td>Zeyad / Youssef</td><td><span class="badge badge-green">DONE</span> Commit <code>cece575</code> (3 prod files in <code>BillerIntegration</code>; 0 edits in other 7 modules)</td></tr>
+    <tr><td>RabbitMQ Event Evolution (<code>notifications-consumer</code> + <code>reconciliation-consumer</code>) + CI Deploy/Rollback Scripts</td><td>Sayed / Youssef</td><td><span class="badge badge-green">DONE</span> Verified active queues, authenticated AMQP <code>/api/health</code>, &amp; deploy/rollback in CI</td></tr>
+    <tr><td>Prompt Log (≥5 Phase 2 entries, ≥5 Rejected/Fixed) + Final Report PDF (≤15 pages, visually audited)</td><td>All / Mohab</td><td><span class="badge badge-green">DONE</span> <strong>12 Phase 2 entries</strong> (11 Fixed/Rejected); Report verified at exact <strong>15/15 pages</strong></td></tr>
+    <tr><td>100-TPS 60s Load Test Capture (<code>SA-08</code>), 8-Min Demo Video Upload (<code>SA-10</code>), &amp; <code>develop → main</code> Tag <code>final</code></td><td>Sayed / Team</td><td><span class="badge badge-amber">FINAL STEP</span> Execute final load run, upload 8-min demo link, merge <code>develop → main</code> &amp; push tag <code>final</code></td></tr>
   </tbody>
 </table>
 

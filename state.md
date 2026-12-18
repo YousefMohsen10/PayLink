@@ -50,13 +50,13 @@
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | DONE |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
-| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | TODO |
-| SA-04 | Sayed | Evolve Notifications and Reconciliation to RabbitMQ consumers with idempotent handling and dead-letter visibility. | IN PROGRESS |
-| SA-05 | Sayed | Upgrade CI for format/lint, build, tests, Docker builds, and a verified domain-line coverage gate of at least 70%. | TODO |
-| SA-06 | Sayed | Wire main-branch local auto-deploy and health verification into CI; document rollback on failure. | TODO |
-| SA-07 | Sayed | Add and pass deterministic integration tests for HC-1 through HC-8, coordinating implementation with module owners. | TODO |
+| SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | DONE |
+| SA-04 | Sayed | Evolve Notifications and Reconciliation to RabbitMQ consumers with idempotent handling and dead-letter visibility. | DONE |
+| SA-05 | Sayed | Upgrade CI for format/lint, build, tests, Docker builds, and a verified domain-line coverage gate of at least 70%. | DONE |
+| SA-06 | Sayed | Wire main-branch local auto-deploy and health verification into CI; document rollback on failure. | DONE |
+| SA-07 | Sayed | Add and pass deterministic integration tests for HC-1 through HC-8, coordinating implementation with module owners. | IN PROGRESS |
 | SA-08 | Sayed | Deliver a 100-TPS, 60-second load test and biller-outage resilience test with recorded metrics. | TODO |
-| SA-09 | Sayed | Complete Observer dossier, expand ADR-003, and add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | TODO |
+| SA-09 | Sayed | Complete Observer dossier, expand ADR-003, and add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | DONE |
 | SA-10 | Sayed | Record the required 8-minute demo and complete final release/tag checks after all release gates pass. | TODO |
 
 ### Dependency and Release Gates
