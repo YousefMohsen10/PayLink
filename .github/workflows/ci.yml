@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npm run lint
       - run: npm run build
 
@@ -41,6 +41,10 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -54,3 +58,92 @@ jobs:
           file: src/Frontend/Dockerfile
           push: false
           tags: paylink-frontend:ci
+
+  mock-billers-integration:
+    name: Mock Billers Integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build mock services
+        run: |
+          dotnet build mock-billers/ElectroCo/ElectroCo.csproj --configuration Release
+          dotnet build mock-billers/AquaCo/AquaCo.csproj --configuration Release
+          dotnet build mock-billers/TopUpNet/TopUpNet.csproj --configuration Release
+          dotnet build mock-billers/SmsGateway/SmsGateway.csproj --configuration Release
+      - name: Run mock biller integration tests
+        run: python mock-billers/tests/integration_tests.py
+
+  compose-smoke:
+    name: Compose startup and deploy rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [backend, frontend, docker, mock-billers-integration]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare local environment
+        run: cp .env.example .env
+      - name: Start the full stack
+        run: docker compose --project-name paylink --env-file .env up --build -d --remove-orphans
+      - name: Verify Compose services and live dependency health
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:5080/api/health -o /tmp/paylink-health.json; then
+              break
+            fi
+            sleep 5
+          done
+          python3 -c "import json; data=json.load(open('/tmp/paylink-health.json')); assert data.get('status') == 'Healthy', data"
+          running="$(docker compose --project-name paylink --env-file .env ps --services --status running)"
+          for service in db backend frontend rabbitmq electroco aquaco topupnet smsgateway; do
+            printf '%s\n' "$running" | grep -Fx "$service" >/dev/null || {
+              echo "Service is not running: $service"
+              docker compose --project-name paylink --env-file .env ps
+              exit 1
+            }
+          done
+          echo "All eight Compose services are running and API dependency health is Healthy."
+
+      - name: Verify OpenAPI contract and authentication smoke test
+        run: |
+          set -euo pipefail
+          curl --fail --silent http://localhost:5080/openapi/v1.json -o /tmp/paylink-openapi.json
+          python3 - <<'PY'
+          import json
+          document = json.load(open('/tmp/paylink-openapi.json', encoding='utf-8'))
+          operations = [
+              operation
+              for path_item in document.get("paths", {}).values()
+              for operation in path_item.values()
+              if isinstance(operation, dict) and "responses" in operation
+          ]
+          assert len(operations) >= 20, f"Expected at least 20 operations, found {len(operations)}"
+          schemes = document.get("components", {}).get("securitySchemes", {})
+          assert "Bearer" in schemes, f"JWT bearer scheme missing: {schemes}"
+          has_idempotency_header = any(
+              parameter.get("name") == "Idempotency-Key"
+              for operation in operations
+              for parameter in operation.get("parameters", [])
+          )
+          assert has_idempotency_header, "Idempotency-Key header is missing from OpenAPI"
+          print(f"OpenAPI verified: {len(operations)} operations, JWT Bearer, Idempotency-Key.")
+          PY
+          response="$(curl --fail --silent --show-error -H "Content-Type: application/json" -d '{"email":"admin@paylink.local","password":"PayLink-LocalOnly-2026!"}' http://localhost:5080/api/auth/login)"
+          python3 -c "import json,sys; data=json.loads(sys.argv[1]); assert data.get('accessToken'), data" "$response"
+      - name: Exercise deployment and rollback scripts
+        run: |
+          pwsh -NoLogo -NoProfile -File deploy/deploy-local.ps1 -ProjectName paylink -HealthTimeoutSeconds 180
+          pwsh -NoLogo -NoProfile -File deploy/rollback.ps1 -ProjectName paylink -HealthTimeoutSeconds 180
+          curl --fail --silent http://localhost:5080/api/health
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --project-name paylink --env-file .env logs --no-color
+      - name: Stop stack and remove test volumes
+        if: always()
+        run: docker compose --project-name paylink --env-file .env down --volumes --remove-orphans

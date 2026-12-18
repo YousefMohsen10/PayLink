@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using PayLink.Modules.PaymentProcessing.Application.DTOs;
 using PayLink.Modules.PaymentProcessing.Application.Services;
 using PayLink.Modules.PaymentProcessing.Domain.Exceptions;
@@ -63,7 +64,8 @@ public static class PaymentsEndpoints
         HttpContext httpContext,
         PayBillCommand command,
         PaymentOrchestratorService orchestrator,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey = null)
     {
         if (!IsPayer(httpContext.User))
         {
@@ -76,8 +78,19 @@ public static class PaymentsEndpoints
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
         }
 
-        var idempotencyKey = httpContext.Request.Headers[IdempotencyKeyHeader].ToString();
         var role = ResolveRole(httpContext.User, "Customer");
+
+        // Minimal API binds [FromHeader] in HTTP requests. Resolve it explicitly as well
+        // so direct endpoint invocations (unit tests and internal callers) honor the request header.
+        idempotencyKey ??= httpContext.Request.Headers[IdempotencyKeyHeader].FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return Results.Problem(
+                title: "IDEMPOTENCY_KEY_REQUIRED",
+                detail: "Idempotency-Key header is required.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
 
         var execution = await orchestrator.PayBillAsync(command, payerAccountId, role, idempotencyKey, cancellationToken);
 
