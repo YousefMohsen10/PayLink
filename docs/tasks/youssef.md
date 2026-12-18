@@ -29,7 +29,7 @@
   - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
 
 - [x] **YO-04 — API host and OpenAPI**
-  - Status: DONE — CI run 50324720831 passed the API startup/authentication smoke test and verified the generated OpenAPI document contains 40 operations, JWT Bearer security, and the `Idempotency-Key` header. The API host starts with the integrated module registrations and endpoint maps. Provider-specific bill-payment runtime behavior remains dependent on the biller gateway integration, outside this API-host/OpenAPI completion evidence.
+  - Status: DONE — API host registers all eight modules, configures JWT bearer/RBAC and Problem Details, applies all eight module EF Core migrations and seeders on development startup, and exposes all mapped endpoint groups (including `BillerIntegration` ElectroCo v1/v2, AquaCo, and TopUpNet adapters through `IBillerGateway`). CI runs `50310460732` and `50324720831` passed the API startup/authentication smoke test and verified `/openapi/v1.json` contains 40 operations, JWT Bearer security, and the `Idempotency-Key` header.
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
@@ -39,7 +39,7 @@
   - **Done when:** `/api/health` reports SQL Server and RabbitMQ health accurately and is suitable for the deployment workflow.
 
 - [x] **YO-06 — Thin React UI**
-  - Status: DONE — The React console covers the currently mapped API endpoint groups, including health, authentication/account verification, wallet/top-up, biller/service management, payment/refund, support, reconciliation, audit, fees, and fraud controls. CI run 50324720831 passed the Frontend job (`npm ci`, `npm run lint`, and `npm run build`); the Compose/API smoke job also passed. Full manual browser walkthroughs were not part of this CI run.
+  - Status: DONE — The React console covers all mapped API endpoint groups, including health, authentication/account verification, wallet/top-up, biller/service management, payment/refund, support, reconciliation, audit, fees, and fraud controls, and accepts absolute API request URLs (`beb341a`). CI runs `50310460732` and `50324720831` passed the Frontend job (`npm ci`, `npm run lint`, and `npm run build`) and the Compose/API smoke job. Full manual browser walkthroughs were not part of this CI run.
   - Implement demo flows for auth, wallet/top-up/ledger, bill inquiry/payment/status/refund, support/reconciliation, and admin configuration/totals.
   - **Done when:** The required happy path and failed-payment/refund flow can be demonstrated against the running API.
 

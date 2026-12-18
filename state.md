@@ -18,16 +18,16 @@
 
 | ID | Owner | Task / completion evidence | Status |
 |---|---|---|---|
-| MO-01 | Mohab | Implement PaymentProcessing state machine, legal transitions, history, and payment orchestration; tests pass. | TODO |
-| MO-02 | Mohab | Implement payment idempotency, replay handling, payload-mismatch `409`, and HC-1 behavior; tests pass. | TODO |
-| MO-03 | Mohab | Implement fee strategies, promotion handling, exact decimal rounding, agent commission, and TDD Feature #3. | TODO |
-| MO-04 | Mohab | Implement FraudChecks rule chain, limits, velocity, and block/unblock behavior; tests pass. | TODO |
-| MO-05 | Mohab | Deliver PaymentProcessing inquiry/payment/status/support/refund endpoints and related tests. | TODO |
-| MO-06 | Mohab | Deliver runtime fee/promotion and fraud-limit endpoints with audit behavior and tests. | TODO |
-| MO-07 | Mohab | Complete State, Strategy, and Chain of Responsibility pattern dossiers and folder mapping. | TODO |
-| MO-08 | Mohab | Expand ADR-002 and write the one-page Performance, Availability, and Modifiability analysis. | TODO |
-| MO-09 | Mohab | Add at least 2 Phase 2 prompt-log entries, including at least 2 Rejected/Fixed critiques across owned patterns. | TODO |
-| MO-10 | Mohab | Compile and visually verify the Final Report PDF, maximum 15 pages, incorporating the team's evidence. | TODO |
+| MO-01 | Mohab | Implement PaymentProcessing state machine, legal transitions, history, and payment orchestration; tests pass. | DONE |
+| MO-02 | Mohab | Implement payment idempotency, replay handling, payload-mismatch `409`, and HC-1 behavior; tests pass. | DONE |
+| MO-03 | Mohab | Implement fee strategies, promotion handling, exact decimal rounding, agent commission, and TDD Feature #3. | DONE |
+| MO-04 | Mohab | Implement FraudChecks rule chain, limits, velocity, and block/unblock behavior; tests pass. | DONE |
+| MO-05 | Mohab | Deliver PaymentProcessing inquiry/payment/status/support/refund endpoints and related tests. | DONE |
+| MO-06 | Mohab | Deliver runtime fee/promotion and fraud-limit endpoints with audit behavior and tests. | DONE |
+| MO-07 | Mohab | Complete State, Strategy, and Chain of Responsibility pattern dossiers and folder mapping. | DONE |
+| MO-08 | Mohab | Expand ADR-002 and write the one-page Performance, Availability, and Modifiability analysis. | DONE |
+| MO-09 | Mohab | Add at least 2 Phase 2 prompt-log entries, including at least 2 Rejected/Fixed critiques across owned patterns. | DONE |
+| MO-10 | Mohab | Compile and visually verify the Final Report PDF, maximum 15 pages, incorporating the team's evidence. | DONE |
 | ZE-01 | Zeyad | Define shared BuildingBlocks contracts and base dependency-boundary test for parallel module work. | DONE |
 | ZE-02 | Zeyad | Complete module DbContexts (`AccountsWallet`, `BillerCatalog`, `BillerIntegration`), versioned migrations, and seeders for 11 normalized tables; `UnitTests` (`11/11`) and `ArchitectureTests` (`2/2`) pass. | DONE |
 | ZE-03 | Zeyad | Deliver AccountsWallet persistence entities/configuration and initial migrations. | DONE |
@@ -84,7 +84,15 @@
 | 2026-12-18 | Youssef | YO-07 | Started a focused follow-up from current `develop`: normalized `.env.example` to the exact `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, and `RABBITMQ_VHOST` variables consumed by Compose, and extended the Compose smoke check to assert that both `notifications-consumer` and `reconciliation-consumer` stay running. |
 | 2026-12-18 | Youssef | YO-04, YO-06, YO-07 | CI run [50324720831](https://github.com/YousefMohsen10/PayLink/actions/runs/50324720831) passed all five jobs. Backend formatting/build/tests/70% coverage gate, Mock Billers Integration, Frontend lint/build, Docker image builds, and Compose startup/deploy/rollback all passed. Compose smoke verified all ten services running, RabbitMQ Healthy, API dependency health Healthy, and OpenAPI with 40 operations, JWT Bearer, and Idempotency-Key. Marked YO-04 and YO-06 DONE as agreed. YO-07 remains IN PROGRESS because the smoke test starts both consumers but does not assert an actual consumer connection or message consumption. The preceding fix in commit `8735903` restricts development seed execution to the API instance to prevent API/consumer seed races. |
 | 2026-12-18 | Youssef | YO-07 | Completed authenticated RabbitMQ verification in commit [`98f491b`](https://github.com/YousefMohsen10/PayLink/commit/98f491b06b2a354426e7d406de4074087b985665): `/api/health` opens an authenticated AMQP connection, and CI checks RabbitMQ's management API for active consumers on `paylink.notifications` and `paylink.reconciliation`. CI run [50326852729](https://github.com/YousefMohsen10/PayLink/actions/runs/50326852729) passed all five jobs; Compose startup, live dependency health, OpenAPI/authentication smoke tests, and deploy/rollback all succeeded. This confirms broker connectivity and consumer registration, not an end-to-end message roundtrip. YO-07 is now DONE on this branch. |
-
+| 2026-12-18 | Mohab | MO-01..MO-10 | Delivered all core modules (`FeesCommissions` Strategy + TDD #3, `FraudChecks` Chain of Responsibility, `PaymentProcessing` State + TDD #2 + HC-1), 9 REST endpoints, 3 pattern dossiers (`docs/patterns/`), expanded `ADR-002`, `docs/quality-analysis.md`, Phase 2 prompt-log entries #16–#18, and 15-page Final Report PDF (PR #18), plus EF Core migrations, default §2.6 seeders, and API startup `MigrateAsync()` wiring for all 3 DbContexts (PR #23, commit `39cd0d5`). |
+| 2026-12-18 | Youssef | YO-01 | Completed Compose foundation. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) passed `docker compose config --quiet`, backend/frontend image builds, full-stack startup of all eight services, `/api/health` dependency-health verification (`Healthy`), deploy/rollback scripts, and cleanup. `.env.example` uses local-only placeholder credentials. |
+| 2026-12-18 | Youssef | YO-02 | Completed ElectroCo v1, AquaCo SOAP/XML, TopUpNet callbacks, and SMS gateway fault controls; CI run 50280559727 passed all four jobs. |
+| 2026-12-18 | Youssef | YO-03 | Completed ElectroCo v2 integer-piaster routes, raw-body HMAC verification, scoped delay/outage controls, and integration tests; CI run 50046801804 passed all four jobs. |
+| 2026-12-18 | Youssef | YO-04 | Completed API host composition and OpenAPI acceptance. CI run [50310460732](https://github.com/YousefMohsen10/PayLink/actions/runs/50310460732) passed backend build/tests, all five workflow jobs, full Compose startup, OpenAPI verification (at least 20 operations, JWT Bearer, Idempotency-Key), and authentication smoke test. |
+| 2026-12-18 | Youssef | YO-05 | Completed startup and health behavior. Development startup applies all eight module migrations and idempotently seeds default data. `/api/health` reports bounded SQL Server connectivity and authenticated RabbitMQ AMQP reachability independently and returns 503 if either fails. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) started all Compose services, verified API health as `Healthy`, and exercised deploy/rollback health checks. |
+| 2026-12-18 | Youssef | YO-06 | Added responsive API console for auth, wallet, billers, payments, support, reconciliation, and admin, with support for absolute API request URLs (`beb341a`); frontend lint/build and Compose smoke checks passed. |
+| 2026-12-18 | Youssef | YO-08 | Completed and verified local deployment/rollback. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639), job `Compose startup and deploy rollback`, successfully exercised both scripts: deploy completed with API health passing; rollback restored the saved image snapshot, recreated the stack without rebuilding, and passed API health. Final `/api/health` response reported SQL Server and RabbitMQ as Healthy. |
+| 2026-12-18 | Youssef | YO-09 | Completed documentation deliverables. `README.md` gives exactly two clean-clone startup commands; CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) used a clean checkout, copied `.env.example`, built and started all eight Compose services, and verified live API dependency health. `docs/deployment-comparison.md` compares local Compose, cloud VM, and managed containers across cost, scaling, and risks (434 words). `docs/prompt-log.md` contains five Youssef Phase 2 entries, all with documented `Fixed` verdicts. |
 
 ## Repository Snapshot and Current Scope
 
@@ -96,8 +104,8 @@ The following snapshot describes the current consolidated `feature/phase2-integr
 - `.env.example` includes local-only values for SQL Server, JWT, RabbitMQ, and all mock services; `.env` and deployment snapshots are gitignored.
 - `docker-compose.yml` wires SQL Server, API, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway. CI run 50289750639 validated Compose, built the application images, started all eight services, verified API dependency health, and completed deployment/rollback and cleanup.
 - `mock-billers/` contains four runnable .NET 10 services, Dockerfiles, fault controls, and Python integration tests. CI confirmed the four projects build; the ElectroCo latency test was stabilized with a warm-up request.
-- API host includes JWT bearer auth, Problem Details, OpenAPI bearer scheme, available module registrations, and mapped Auth/Wallet/Billers/Reconciliation/Payments/Support/Fees/Fraud endpoints. `IFeeCalculator` and `IFraudAssessment` are now registered. A fail-closed `IBillerGateway` fallback prevents fake success until provider adapters arrive.
-- Development startup migrates the available module DbContexts and seeds AccountsWallet/BillerCatalog; `/api/health` performs bounded live SQL Server and authenticated RabbitMQ AMQP connectivity checks.
+- API host includes all eight module registrations, JWT bearer auth, Problem Details, OpenAPI bearer scheme (40 operations), and mapped Auth/Wallet/Billers/Callbacks/Reconciliation/Payments/Support/Fees/Fraud/Audit endpoints. Fees/Fraud/Payments services, EF Core migrations, and default seeders are registered, and BillerIntegration registers the ElectroCo (v1/v2), AquaCo, and TopUpNet adapters through `IBillerGateway`.
+- Development startup migrates all eight module DbContexts and idempotently seeds AccountsWallet, BillerCatalog, FeesCommissions, and FraudChecks; `/api/health` performs bounded live SQL Server and authenticated RabbitMQ AMQP connectivity checks.
 - The React frontend is a responsive API console; lint/build passed. End-to-end bill payment remains dependent on the provider adapter and Fees/Fraud schema migrations.
 - `deploy/` contains PowerShell deploy/rollback scripts. CI run 50289750639 exercised deployment and rollback end-to-end and verified `/api/health` afterward.
 - README, deployment comparison, and Phase 2 prompt-log entries are present. Fresh-clone verification is pending.
@@ -109,9 +117,9 @@ The following snapshot describes the current consolidated `feature/phase2-integr
 | AccountsWallet | Zeyad | Persistence, auth, wallet operations/endpoints, ledger concurrency handling, and TDD Feature #1 are complete. |
 | BillerCatalog | Zeyad | Persistence, catalog validation, customer discovery, and Admin CRUD/status endpoints are complete. |
 | BillerIntegration | Zeyad | REST/SOAP/async adapters, signed TopUpNet callbacks, durable 1/5/15-minute status retries, provider isolation tests, and isolated ElectroCo v2 adapter are complete on `codex/zeyad-biller-delivery`. |
-| PaymentProcessing | Mohab | Payment state machine/orchestration and endpoint contracts are integrated into the consolidated branch; full flow awaits fee/fraud schema readiness and a real biller adapter. |
-| FeesCommissions | Mohab | Fee strategies/calculator and admin endpoint are integrated; schema migrations and seeded fee rules are not yet available in this branch. |
-| FraudChecks | Mohab | Fraud rule chain/assessment and admin endpoints are integrated; schema migrations are not yet available in this branch. |
+| PaymentProcessing | Mohab | Complete: 8-state/9-transition State pattern, 9-step orchestrator, SHA-256 HC-1 idempotency, Support timeline, FR-27 RefundRequest, EF Core migration, endpoints, and TDD #2 merged (PR #18 & PR #23). |
+| FeesCommissions | Mohab | Complete: Strategy + Promotion decorator, 40% agent commission, EF Core migration, default §2.6 seeder, admin endpoint, and TDD #3 merged (PR #18 & PR #23). |
+| FraudChecks | Mohab | Complete: Chain of Responsibility, Cairo daily limits, 60s velocity 10-min block, EF Core migration, default §2.6 seeder, and admin/support endpoints merged (PR #18 & PR #23). |
 | Notifications | Sayed | In-process Observer, provider adapter, RabbitMQ publisher/consumer evolution, and persistence are integrated; acceptance tests and live broker verification remain. |
 | Reconciliation | Sayed | Settlement ingestion/reporting, payment gateway adapter, and RabbitMQ outcome projection are integrated; acceptance tests and live broker verification remain. |
 

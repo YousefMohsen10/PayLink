@@ -134,7 +134,7 @@ function ActionCard({ action, onRun, busy }) {
           <input value={idempotencyKey} onChange={(event) => setIdempotencyKey(event.target.value)} placeholder="Unique key for this operation" />
         </label>
       )}
-      <button type="submit" disabled={busy || !path.startsWith('/')}>
+      <button type="submit" disabled={busy || !(path.startsWith('/') || /^https?:\/\//i.test(path))}>
         {busy ? 'Sending…' : 'Send request'}
       </button>
     </form>
