@@ -29,7 +29,7 @@
   - **Done when:** Contract tests demonstrate valid/invalid signature handling and the v2 mock supports Zeyad's isolated change-request tests.
 
 - [ ] **YO-04 — API host and OpenAPI**
-  - Status: BLOCKED — The current integration branch contains scaffold-only PaymentProcessing, FeesCommissions, FraudChecks, and Notifications projects. Their implementations and endpoint contracts are on teammate branches and must be integrated before the API host can register all modules and expose 20 working endpoints. No teammate branch was modified.
+  - Status: BLOCKED — Added the OpenAPI document endpoint and Problem Details exception handling as independent host groundwork. The current integration branch still contains scaffold-only PaymentProcessing, FeesCommissions, FraudChecks, and Notifications projects. Their implementations and endpoint contracts are on teammate branches and must be integrated before the API host can register all modules and expose 20 working endpoints. No teammate branch was modified.
   - Wire module registration, JWT/RBAC, RFC-7807 errors, and Swagger/OpenAPI. Coordinate route implementation with the module owners.
   - **Done when:** OpenAPI documents at least 20 working endpoints, includes JWT bearer support and the `Idempotency-Key` header, and the API starts with all modules registered.
 
