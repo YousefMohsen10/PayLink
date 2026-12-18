@@ -38,9 +38,11 @@
   - Configure backend restore/format/build/test, frontend lint, Docker image builds, and a coverage threshold.
   - **Done when:** Push/PR CI fails on formatting/lint/test failures or domain line coverage below 70%, and publishes a readable coverage artifact.
 
-- [ ] **SA-06 — Main-branch deployment workflow**
+- [x] **SA-06 — Main-branch deployment workflow**
+  - Status: DONE
   - Wire main-branch local deployment to Youssef's script and verify `/api/health`.
   - **Done when:** Deployment failure is visible in CI and the rollback command/procedure is documented.
+  - **Evidence:** `.github/workflows/ci.yml` adds the `Deploy full stack locally` job for `main` and the repository default branch (`develop`) (with optional persistent self-hosted runner via the `LOCAL_DEPLOY_RUNNER` repository variable), runs `deploy/deploy-local.ps1`, and verifies all ten services, `/api/health`, the website root, and the site `/api` proxy. `docs/local-deployment.md` and `README.md` document the deploy, health-check, and rollback commands and behavior.
 
 - [ ] **SA-07 — Hard Case integration tests**
   - Add deterministic end-to-end tests in `tests/IntegrationTests/`; coordinate with Mohab, Zeyad, and Youssef for feature behavior and fault toggles.

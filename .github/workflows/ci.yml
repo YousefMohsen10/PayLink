@@ -129,6 +129,7 @@ jobs:
 
   compose-smoke:
     name: Compose startup and deploy rollback
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/main' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [backend, frontend, docker, mock-billers-integration]
@@ -157,6 +158,15 @@ jobs:
             }
           done
           echo "All ten Compose services, including both RabbitMQ consumers, are running; API dependency health is Healthy."
+
+      - name: Verify website and API proxy
+        run: |
+          set -euo pipefail
+          curl --fail --silent http://localhost:3000/ -o /tmp/paylink-index.html
+          grep -Fq '<div id="root"></div>' /tmp/paylink-index.html
+          curl --fail --silent http://localhost:3000/api/health -o /tmp/paylink-site-health.json
+          python3 -c "import json; data=json.load(open('/tmp/paylink-site-health.json')); assert data.get('status') == 'Healthy', data"
+          echo "Website root and /api proxy are healthy."
 
       - name: Verify OpenAPI contract and authentication smoke test
         run: |
@@ -195,3 +205,52 @@ jobs:
       - name: Stop stack and remove test volumes
         if: always()
         run: docker compose --project-name paylink --env-file .env down --volumes --remove-orphans
+
+  deploy-main:
+    name: Deploy full stack locally
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ${{ vars.LOCAL_DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    needs: [backend, frontend, docker, mock-billers-integration]
+    concurrency:
+      group: paylink-local-deployment
+      cancel-in-progress: false
+    environment:
+      name: local-deployment
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare local environment
+        run: |
+          if [ ! -f .env ]; then
+            cp .env.example .env
+          fi
+      - name: Deploy the full stack
+        run: >
+          pwsh -NoLogo -NoProfile -File deploy/deploy-local.ps1
+          -ProjectName paylink
+          -HealthTimeoutSeconds 180
+      - name: Verify deployment health and services
+        run: |
+          set -euo pipefail
+          curl --fail --silent http://localhost:5080/api/health -o /tmp/paylink-health.json
+          python3 -c "import json; data=json.load(open('/tmp/paylink-health.json')); assert data.get('status') == 'Healthy', data"
+          running="$(docker compose --project-name paylink --env-file .env ps --services --status running)"
+          for service in db backend frontend rabbitmq notifications-consumer reconciliation-consumer electroco aquaco topupnet smsgateway; do
+            printf '%s\n' "$running" | grep -Fx "$service" >/dev/null || {
+              echo "Service is not running: $service"
+              docker compose --project-name paylink --env-file .env ps
+              exit 1
+            }
+          done
+          echo "Deployment is healthy; all ten Compose services are running."
+      - name: Verify website and API proxy
+        run: |
+          set -euo pipefail
+          curl --fail --silent http://localhost:3000/ -o /tmp/paylink-index.html
+          grep -Fq '<div id="root"></div>' /tmp/paylink-index.html
+          curl --fail --silent http://localhost:3000/api/health -o /tmp/paylink-site-health.json
+          python3 -c "import json; data=json.load(open('/tmp/paylink-site-health.json')); assert data.get('status') == 'Healthy', data"
+          echo "Website root and /api proxy are healthy."
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --project-name paylink --env-file .env logs --no-color

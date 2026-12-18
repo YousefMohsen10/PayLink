@@ -43,6 +43,7 @@ Backend (requires .NET 10 SDK):
 
 ```bash
 dotnet restore PayLink.sln
+dotnet format PayLink.sln --verify-no-changes --no-restore
 dotnet build PayLink.sln --configuration Release
 dotnet test PayLink.sln --configuration Release
 ```
@@ -62,6 +63,26 @@ Mock biller integration tests:
 python mock-billers/tests/integration_tests.py
 ```
 
+## Local deployment and rollback
+
+Pushes to `main` or the repository default branch (`develop`) deploy the full Compose stack with the same script a team can run on a laptop. The full runbook is in [Local deployment and rollback](docs/local-deployment.md).
+
+```bash
+cp .env.example .env
+pwsh -NoLogo -NoProfile -File deploy/deploy-local.ps1 -ProjectName paylink -HealthTimeoutSeconds 180
+curl --fail http://localhost:5080/api/health
+```
+
+The deploy script validates Compose, snapshots the previous application images, builds and starts every service, and waits for `/api/health` to report `Healthy`. If deployment fails, it restores the previous images automatically. The snapshot is stored in `deploy/.deployment-state.json` (gitignored).
+
+To roll back a local deployment:
+
+```bash
+pwsh -NoLogo -NoProfile -File deploy/rollback.ps1 -ProjectName paylink -HealthTimeoutSeconds 180
+```
+
+Rollback restores the saved image tags, recreates the stack without rebuilding, and waits for health. It requires a snapshot from a previous successful deployment. On `main` or the default branch (`develop`), the `Deploy full stack locally` job runs after the quality jobs, checks `/api/health` and the website at `http://localhost:3000`, and leaves the stack running on the deployment runner. Set the repository variable `LOCAL_DEPLOY_RUNNER` to a persistent self-hosted runner label (for example `self-hosted`) so the site stays available after the job; otherwise the workflow uses a temporary `ubuntu-latest` runner. You can also run the commands above on a team laptop.
+
 ## Deployment options
 
 See [Deployment comparison](docs/deployment-comparison.md) for the trade-offs between local Docker Compose, a cloud VM, and managed containers.
@@ -73,7 +94,7 @@ See [Deployment comparison](docs/deployment-comparison.md) for the trade-offs be
 - `src/Backend/Modules/` — modular monolith projects
 - `mock-billers/` — local provider simulators and integration tests
 - `deploy/` — local deployment and rollback scripts
-- `docs/` — architecture, integration contracts, task tracking, and deployment notes
+- `docs/` — architecture, integration contracts, task tracking, and deployment notes (including [local deployment and rollback](docs/local-deployment.md))
 - `.github/workflows/ci.yml` — build, test, lint, Compose validation, and Docker build pipeline
 
 ## Team Git workflow
