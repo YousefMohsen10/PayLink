@@ -46,7 +46,7 @@
 | YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | TODO |
 | YO-06 | Youssef | Deliver thin React UI for auth, wallet, bill payment, support/reconciliation, and admin demo flows. | TODO |
 | YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers. | TODO |
-| YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | TODO |
+| YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | IN PROGRESS |
 | YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | TODO |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | TODO |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | TODO |
@@ -76,6 +76,7 @@
 | 2026-12-17 | Youssef | YO-01 | Added SQL Server, backend, frontend, and four mock billers to Compose; added `.env.example` and Compose config validation. RabbitMQ wiring and container-start verification remain. |
 | 2026-12-17 | Youssef | YO-02 | Added AquaCo `BILLER_REFUSED` fault toggle and integration coverage. CI run [50051151856](https://github.com/YousefMohsen10/PayLink/actions/runs/50051151856) passed Frontend, Backend, Mock Billers Integration, and Docker images; mock fault/load/inspection acceptance checks are covered. |
 | 2026-12-17 | Youssef | YO-03 | Added ElectroCo v2 routes, integer piasters, HMAC validation, scoped delay/outage toggles, and contract tests. CI run 50046801804 passed all four jobs; external provider contract approval remains a handoff, not part of mock implementation completion. |
+| 2026-12-18 | Youssef | YO-08 | Added local PowerShell deployment and rollback scripts. They preserve prior application image tags, deploy with Docker Compose, and verify `/api/health`; end-to-end execution is still pending. |
 
 ## Repository Snapshot and Current Scope
 
