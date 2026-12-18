@@ -43,7 +43,7 @@
 | YO-02 | Youssef | Deliver controllable ElectroCo v1, AquaCo SOAP/XML, TopUpNet async, and Mock SMS services with Docker support and required fault toggles. | DONE |
 | YO-03 | Youssef | Add ElectroCo v2 mock routes, renamed fields, piasters, HMAC verification, and the 12-second/outage test toggles. | DONE |
 | YO-04 | Youssef | Wire API host composition, module registration, auth/RBAC and error handling; expose at least 20 working OpenAPI endpoints. | IN PROGRESS |
-| YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | IN PROGRESS |
+| YO-05 | Youssef | Apply development startup migration/seed behavior and make `/api/health` check required live dependencies. | DONE |
 | YO-06 | Youssef | Deliver thin React UI for auth, wallet, bill payment, support/reconciliation, and admin demo flows. | IN PROGRESS |
 | YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers. | IN PROGRESS |
 | YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | IN PROGRESS |
@@ -84,7 +84,7 @@
 | 2026-12-18 | Youssef | YO-02 | Completed ElectroCo v1, AquaCo SOAP/XML, TopUpNet callbacks, and SMS gateway fault controls; CI run 50280559727 passed all four jobs. |
 | 2026-12-18 | Youssef | YO-03 | Completed ElectroCo v2 integer-piaster routes, raw-body HMAC verification, scoped delay/outage controls, and integration tests; CI run 50046801804 passed all four jobs. |
 | 2026-12-18 | Youssef | YO-04 | API host now registers available modules, JWT bearer, Problem Details, OpenAPI bearer scheme, 24 route mappings, and Idempotency-Key documentation. Fees/Fraud modules and Payments/Support/Fees/Fraud endpoint maps are now integrated from the existing owner branches; provider-specific `IBillerGateway` adapter and Fees/Fraud schema migrations remain unavailable. |
-| 2026-12-18 | Youssef | YO-05 | Added Development migrations for AccountsWallet, BillerCatalog, BillerIntegration, Notifications, and Reconciliation; idempotent AccountsWallet/BillerCatalog seeding; and bounded SQL/RabbitMQ health checks. API startup smoke verification is in progress. |
+| 2026-12-18 | Youssef | YO-05 | Completed startup and health behavior. Development startup applies all currently available migrations (AccountsWallet, BillerCatalog, BillerIntegration, Notifications, Reconciliation) and idempotently seeds AccountsWallet/BillerCatalog. `/api/health` reports bounded SQL Server connectivity and RabbitMQ TCP reachability independently and returns 503 if either fails. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) started all eight Compose services, verified API health as `Healthy`, and exercised deploy/rollback health checks. |
 | 2026-12-18 | Youssef | YO-06 | Added responsive API console for auth, wallet, billers, payments, support, reconciliation, and admin; frontend lint/build passed. End-to-end payment/support/admin flows await module integration. |
 | 2026-12-18 | Youssef | YO-07 | Added RabbitMQ Compose service, persistent volume, broker health check, and backend connection settings. Event publisher/consumer integration remains with Sayed. |
 | 2026-12-18 | Youssef | YO-08 | Added local PowerShell deploy/rollback scripts; CI full-stack smoke test is exercising image snapshot, deploy, rollback, and health verification. |
