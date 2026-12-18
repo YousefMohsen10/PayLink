@@ -47,7 +47,7 @@
 | YO-06 | Youssef | Deliver thin React UI for auth, wallet, bill payment, support/reconciliation, and admin demo flows. | IN PROGRESS |
 | YO-07 | Youssef | Add RabbitMQ to Compose and coordinate broker configuration with Sayed's consumers. | IN PROGRESS |
 | YO-08 | Youssef | Deliver tested local deploy and rollback scripts that preserve/restore the previous image and verify health. | DONE |
-| YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | IN PROGRESS |
+| YO-09 | Youssef | Update README to a clean-clone, two-command startup; write deployment comparison; add at least 2 prompt-log entries (at least 1 Rejected/Fixed). | DONE |
 | SA-01 | Sayed | Deliver Stage 2 in-process Observer notifications, templates, attempt logging, and 3-retry-to-Undelivered behavior, including TDD Feature #4 / HC-5. | DONE |
 | SA-02 | Sayed | Deliver settlement ingestion, reconciliation, discrepancy reporting/HC-7, and Daily Totals. | DONE |
 | SA-03 | Sayed | Deliver immutable audit logging for money movements/admin actions and audit-log endpoint. | TODO |
@@ -88,7 +88,7 @@
 | 2026-12-18 | Youssef | YO-06 | Added responsive API console for auth, wallet, billers, payments, support, reconciliation, and admin; frontend lint/build passed. End-to-end payment/support/admin flows await module integration. |
 | 2026-12-18 | Youssef | YO-07 | Added RabbitMQ Compose service, persistent volume, broker health check, and backend connection settings. Event publisher/consumer integration remains with Sayed. |
 | 2026-12-18 | Youssef | YO-08 | Completed and verified local deployment/rollback. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639), job `Compose startup and deploy rollback`, successfully exercised both scripts: deploy completed with API health passing; rollback restored the saved image snapshot, recreated the stack without rebuilding, and passed API health. Final `/api/health` response reported SQL Server and RabbitMQ as Healthy. |
-| 2026-12-18 | Youssef | YO-09 | Added clean-clone two-command README, deployment comparison, and two Phase 2 prompt-log entries; CI clean-clone verification is in progress. |
+| 2026-12-18 | Youssef | YO-09 | Completed documentation deliverables. `README.md` gives exactly two clean-clone startup commands; CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) used a clean checkout, copied `.env.example`, built and started all eight Compose services, and verified live API dependency health. `docs/deployment-comparison.md` compares local Compose, cloud VM, and managed containers across cost, scaling, and risks (434 words). `docs/prompt-log.md` contains five Youssef Phase 2 entries, all with documented `Fixed` verdicts. |
 
 ## Repository Snapshot and Current Scope
 
