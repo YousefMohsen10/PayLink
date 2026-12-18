@@ -17,7 +17,7 @@ const sections = [
     label: 'Authentication',
     description: 'Register or sign in. A successful login automatically applies the returned JWT to protected requests.',
     actions: [
-      { id: 'register', title: 'Register account', method: 'POST', path: '/api/auth/register', body: '{\n  "fullName": "Demo Customer",\n  "email": "sara@paylink.local",\n  "phoneNumber": "+201000000004",\n  "password": "PayLink-LocalOnly-2026!",\n  "role": "Customer"\n}', description: 'Create a customer account using the RegisterAccountCommand contract.' },
+      { id: 'register', title: 'Register account', method: 'POST', path: '/api/auth/register', body: '{\n  "fullName": "Demo Customer",\n  "email": "new.customer@paylink.local",\n  "phoneNumber": "+201000000004",\n  "password": "PayLink-LocalOnly-2026!",\n  "role": "Customer"\n}', description: 'Create a customer account using the RegisterAccountCommand contract.' },
       { id: 'login', title: 'Login', method: 'POST', path: '/api/auth/login', body: '{\n  "email": "sara@paylink.local",\n  "password": "PayLink-LocalOnly-2026!"\n}', description: 'Sign in. The returned access token is applied automatically to protected requests.' },
       { id: 'verify-account', title: 'Verify account', method: 'PATCH', path: '/api/admin/accounts/REPLACE_WITH_ACCOUNT_ID/verify', description: 'Verify an account (Admin role required).' },
     ],
