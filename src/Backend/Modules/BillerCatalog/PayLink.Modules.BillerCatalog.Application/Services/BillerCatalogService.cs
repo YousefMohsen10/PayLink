@@ -59,13 +59,16 @@ public sealed class BillerCatalogService(IBillerCatalogRepository repository) : 
 
         var errors = new List<InputValidationError>();
         var amountValue = inputs.FirstOrDefault(pair => string.Equals(pair.Key, "amount", StringComparison.OrdinalIgnoreCase)).Value;
-        if (!decimal.TryParse(amountValue, out var amount))
+        if (amountValue is not null)
         {
-            errors.Add(new InputValidationError("amount", "INVALID_AMOUNT", "amount must be a valid number."));
-        }
-        else if (amount < service.MinimumAmount || amount > service.MaximumAmount)
-        {
-            errors.Add(new InputValidationError("amount", "AMOUNT_OUT_OF_RANGE", $"amount must be between {service.MinimumAmount:F2} and {service.MaximumAmount:F2}."));
+            if (!decimal.TryParse(amountValue, out var amount))
+            {
+                errors.Add(new InputValidationError("amount", "INVALID_AMOUNT", "amount must be a valid number."));
+            }
+            else if (amount < service.MinimumAmount || amount > service.MaximumAmount)
+            {
+                errors.Add(new InputValidationError("amount", "AMOUNT_OUT_OF_RANGE", $"amount must be between {service.MinimumAmount:F2} and {service.MaximumAmount:F2}."));
+            }
         }
 
         foreach (var field in service.RequiredFields.OrderBy(field => field.DisplayOrder))
