@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Net.Sockets;
 using PayLink.Api;
 using PayLink.Modules.AccountsWallet.Infrastructure.Persistence;
 using PayLink.Modules.BillerCatalog.Infrastructure.Persistence;
@@ -14,11 +15,6 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddAccountsWalletPersistence(connectionString);
 builder.Services.AddBillerCatalogPersistence(connectionString);
-builder.Services.AddHttpClient("rabbitmq-health", client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(3);
-});
-
 var app = builder.Build();
 app.UseExceptionHandler();
 app.MapOpenApi();
@@ -39,13 +35,14 @@ app.MapGet("/", () => Results.Ok(new { service = "PayLink API", status = "Runnin
 app.MapGet("/api/health", async (
     IConfiguration configuration,
     AccountsWalletDbContext dbContext,
-    IHttpClientFactory httpClientFactory,
     CancellationToken cancellationToken) =>
 {
     var sqlHealthy = false;
     try
     {
-        sqlHealthy = await dbContext.Database.CanConnectAsync(cancellationToken);
+        using var sqlTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        sqlTimeout.CancelAfter(TimeSpan.FromSeconds(3));
+        sqlHealthy = await dbContext.Database.CanConnectAsync(sqlTimeout.Token);
     }
     catch
     {
@@ -55,17 +52,15 @@ app.MapGet("/api/health", async (
     var rabbitHealthy = false;
     try
     {
-        var managementUri = configuration["RabbitMQ:ManagementUri"] ?? "http://rabbitmq:15672";
-        var userName = configuration["RabbitMQ:UserName"] ?? string.Empty;
-        var password = configuration["RabbitMQ:Password"] ?? string.Empty;
-        var healthUri = new Uri(new Uri(managementUri.TrimEnd('/') + "/"), "api/health/checks/ready-to-serve-clients");
-        using var request = new HttpRequestMessage(HttpMethod.Get, healthUri);
-        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{password}"));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
-
-        using var response = await httpClientFactory.CreateClient("rabbitmq-health")
-            .SendAsync(request, cancellationToken);
-        rabbitHealthy = response.IsSuccessStatusCode;
+        var rabbitHost = configuration["RabbitMQ:Host"] ?? "rabbitmq";
+        var rabbitPort = int.TryParse(configuration["RabbitMQ:Port"], out var configuredPort)
+            ? configuredPort
+            : 5672;
+        using var rabbitTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        rabbitTimeout.CancelAfter(TimeSpan.FromSeconds(3));
+        using var rabbitClient = new TcpClient();
+        await rabbitClient.ConnectAsync(rabbitHost, rabbitPort, rabbitTimeout.Token);
+        rabbitHealthy = rabbitClient.Connected;
     }
     catch
     {
