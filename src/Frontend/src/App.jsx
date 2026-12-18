@@ -39,7 +39,7 @@ const sections = [
       { id: 'active-billers', title: 'Active billers', method: 'GET', path: '/api/billers/', description: 'List active billers.' },
       { id: 'biller-services', title: 'Biller services', method: 'GET', path: '/api/billers/ElectroCo/services', description: 'Replace ElectroCo with the selected biller code.' },
       { id: 'service-details', title: 'Service details', method: 'GET', path: '/api/billers/ElectroCo/services/ELECTRICITY', description: 'Replace the biller and service codes.' },
-      { id: 'bill-inquiry', title: 'Bill inquiry', method: 'POST', path: '/api/payments/inquiry', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "accountNumber": "123456789"\n}', description: 'Check bill details using the BillInquiryCommand contract; the payment API routes are pending the owner's endpoint integration.' },
+      { id: 'bill-inquiry', title: 'Bill inquiry', method: 'POST', path: '/api/payments/inquiry', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "accountNumber": "123456789"\n}', description: 'Check bill details using the BillInquiryCommand contract; the payment API routes are pending the team-owned endpoint integration.' },
     ],
   },
   {
@@ -47,7 +47,7 @@ const sections = [
     label: 'Payments',
     description: 'Pay an inquired bill, check its status, and request a post-completion refund.',
     actions: [
-      { id: 'pay-bill', title: 'Pay bill', method: 'POST', path: '/api/payments/', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "accountNumber": "123456789"\n}', idempotency: true, description: 'Send the payment command. A unique Idempotency-Key is required for safe retries; the payment endpoint is pending the owner's module integration.' },
+      { id: 'pay-bill', title: 'Pay bill', method: 'POST', path: '/api/payments/', body: '{\n  "billerCode": "ElectroCo",\n  "serviceCode": "ELECTRICITY",\n  "accountNumber": "123456789"\n}', idempotency: true, description: 'Send the payment command. A unique Idempotency-Key is required for safe retries; the payment endpoint is pending the team-owned module integration.' },
       { id: 'payment-status', title: 'Payment status', method: 'GET', path: '/api/payments/REPLACE_WITH_PAYMENT_REFERENCE', description: 'Replace the final path segment with the payment reference.' },
       { id: 'refund-request', title: 'Create refund request', method: 'POST', path: '/api/payments/REPLACE_WITH_PAYMENT_REFERENCE/refund-requests', body: '{\n  "reason": "Customer requested a review"\n}', description: 'Create a support-reviewed refund request for a completed payment.' },
     ],
@@ -57,7 +57,7 @@ const sections = [
     label: 'Support',
     description: 'Review payment timelines, refund requests, and account block status.',
     actions: [
-      { id: 'support-timeline', title: 'Payment timeline', method: 'GET', path: '/api/support/payments/REPLACE_WITH_PAYMENT_REFERENCE', description: 'Load the support timeline for a payment reference; support endpoints are pending the owner's module integration.' },
+      { id: 'support-timeline', title: 'Payment timeline', method: 'GET', path: '/api/support/payments/REPLACE_WITH_PAYMENT_REFERENCE', description: 'Load the support timeline for a payment reference; support endpoints are pending the team-owned module integration.' },
       { id: 'refund-review', title: 'Review refund request', method: 'PATCH', path: '/api/support/refund-requests/REPLACE_WITH_REFUND_ID', body: '{\n  "approve": true,\n  "reviewNote": "Reviewed by support"\n}', description: 'Approve or reject a refund request.' },
       { id: 'account-block', title: 'Block or unblock account', method: 'PATCH', path: '/api/support/accounts/REPLACE_WITH_ACCOUNT_ID/block', body: '{\n  "isBlocked": true,\n  "reason": "Manual support review"\n}', description: 'Update the manual account block status.' },
     ],
@@ -74,7 +74,7 @@ const sections = [
   {
     id: 'admin',
     label: 'Administration',
-    description: 'Inspect the biller catalog. Fee/fraud configuration endpoints are pending the owner's module integration.',
+    description: 'Inspect the biller catalog. Fee/fraud configuration endpoints are pending the team-owned module integration.',
     actions: [
       { id: 'admin-billers', title: 'Biller administration', method: 'GET', path: '/api/admin/billers/', description: 'List configured billers (Admin role required).' },
       { id: 'fee-config', title: 'Fee configuration', method: 'GET', path: '/api/admin/config/fees/', description: 'Read current fee settings.' },
