@@ -39,7 +39,7 @@
 | ZE-09 | Zeyad | Complete full module-isolation ArchitectureTests, including HC-8 boundary verification. | TODO |
 | ZE-10 | Zeyad | After v1 is merged and passing, deliver the isolated ElectroCo v2 change request and exact diff proof. | TODO |
 | ZE-11 | Zeyad | Expand ADR-001, add ADR-004 data ownership, complete Adapter/Factory/Command dossiers, and add at least 2 prompt-log entries (at least 2 Rejected/Fixed). | TODO |
-| YO-01 | Youssef | Add `.env.example` and complete Compose wiring for the required application and infrastructure services. | IN PROGRESS |
+| YO-01 | Youssef | Add `.env.example` and complete Compose wiring for the required application and infrastructure services. | DONE |
 | YO-02 | Youssef | Deliver controllable ElectroCo v1, AquaCo SOAP/XML, TopUpNet async, and Mock SMS services with Docker support and required fault toggles. | DONE |
 | YO-03 | Youssef | Add ElectroCo v2 mock routes, renamed fields, piasters, HMAC verification, and the 12-second/outage test toggles. | DONE |
 | YO-04 | Youssef | Wire API host composition, module registration, auth/RBAC and error handling; expose at least 20 working OpenAPI endpoints. | IN PROGRESS |
@@ -80,7 +80,7 @@
 | 2026-12-17 | Sayed | SA-01 | Completed the in-process payment Observer, completion/refund templates, HTTP gateway adapter, EF Core notification/attempt tables and migration, and HC-5 coverage. `dotnet test PayLink.sln --no-restore -m:1` passed: 17 unit, 2 integration, and 2 architecture tests. TDD evidence: `05c896a` [RED], `57d2a53` [GREEN], `04b38e2` [RED], `5757bd6` [GREEN], `3a04708` [REFACTOR]. |
 | 2026-12-17 | Sayed | SA-02 | Implemented settlement CSV/JSON ingestion, exact-decimal matching, discrepancy and Daily Totals reporting, SQL report persistence, API routes, and a composition-root adapter that delegates eligible `Unknown` resolution to PaymentProcessing after three status re-queries. Evidence: 20 UnitTests and 2 ArchitectureTests passed, including HC-7 terminal-state preservation and wallet hold resolution through the payment orchestrator. |
 
-| 2026-12-18 | Youssef | YO-01 | Combined SQL Server, backend, frontend, RabbitMQ, and four mock billers in Docker Compose with .env.example; full-stack CI startup exposed an empty TopUpNet Dockerfile, now fixed; rerun pending. |
+| 2026-12-18 | Youssef | YO-01 | Completed Compose foundation. CI run [50289750639](https://github.com/YousefMohsen10/PayLink/actions/runs/50289750639) passed `docker compose config --quiet`, backend/frontend image builds, full-stack startup of all eight services, `/api/health` dependency-health verification (`Healthy`), deploy/rollback scripts, and cleanup. `.env.example` uses local-only placeholder credentials. |
 | 2026-12-18 | Youssef | YO-02 | Completed ElectroCo v1, AquaCo SOAP/XML, TopUpNet callbacks, and SMS gateway fault controls; CI run 50280559727 passed all four jobs. |
 | 2026-12-18 | Youssef | YO-03 | Completed ElectroCo v2 integer-piaster routes, raw-body HMAC verification, scoped delay/outage controls, and integration tests; CI run 50046801804 passed all four jobs. |
 | 2026-12-18 | Youssef | YO-04 | API host now registers available modules, JWT bearer, Problem Details, OpenAPI bearer scheme, 24 route mappings, and Idempotency-Key documentation. Fees/Fraud modules and Payments/Support/Fees/Fraud endpoint maps are now integrated from the existing owner branches; provider-specific `IBillerGateway` adapter and Fees/Fraud schema migrations remain unavailable. |
@@ -98,12 +98,12 @@ The following snapshot describes the current consolidated `feature/phase2-integr
 
 - The previous snapshot recorded `develop` at `7d4e9f0`, with the Phase 1 documentation and BuildingBlocks/data-access work merged there.
 - `.env.example` includes local-only values for SQL Server, JWT, RabbitMQ, and all mock services; `.env` and deployment snapshots are gitignored.
-- `docker-compose.yml` wires SQL Server, API, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway. Compose validation and API dependency startup have passed in CI; a full rerun is pending after the TopUpNet Dockerfile fix.
+- `docker-compose.yml` wires SQL Server, API, frontend, RabbitMQ, ElectroCo, AquaCo, TopUpNet, and SmsGateway. CI run 50289750639 validated Compose, built the application images, started all eight services, verified API dependency health, and completed deployment/rollback and cleanup.
 - `mock-billers/` contains four runnable .NET 10 services, Dockerfiles, fault controls, and Python integration tests. CI confirmed the four projects build; the ElectroCo latency test was stabilized with a warm-up request.
 - API host includes JWT bearer auth, Problem Details, OpenAPI bearer scheme, available module registrations, and mapped Auth/Wallet/Billers/Reconciliation/Payments/Support/Fees/Fraud endpoints. `IFeeCalculator` and `IFraudAssessment` are now registered. A fail-closed `IBillerGateway` fallback prevents fake success until provider adapters arrive.
 - Development startup migrates the available module DbContexts and seeds AccountsWallet/BillerCatalog; `/api/health` performs bounded live SQL Server and RabbitMQ TCP checks.
 - The React frontend is a responsive API console; lint/build passed. End-to-end bill payment remains dependent on the provider adapter and Fees/Fraud schema migrations.
-- `deploy/` contains PowerShell deploy/rollback scripts. A previous Compose smoke run reached the deploy/rollback stage successfully before a later run exposed an empty TopUpNet Dockerfile; the Dockerfile is now populated and rerun is pending.
+- `deploy/` contains PowerShell deploy/rollback scripts. CI run 50289750639 exercised deployment and rollback end-to-end and verified `/api/health` afterward.
 - README, deployment comparison, and Phase 2 prompt-log entries are present. Fresh-clone verification is pending.
 
 ### Module Snapshot
