@@ -60,11 +60,20 @@ services:
             RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-paylink}
             ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
             RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
+            BillerIntegration__Adapters__ElectroCoBaseUrl: http://electroco:5101
+            BillerIntegration__Adapters__AquaCoBaseUrl: http://aquaco:5102
+            BillerIntegration__Adapters__TopUpNetBaseUrl: http://topupnet:5103
         depends_on:
             db:
                 condition: service_healthy
             rabbitmq:
                 condition: service_healthy
+            electroco:
+                condition: service_started
+            aquaco:
+                condition: service_started
+            topupnet:
+                condition: service_started
         ports:
             - "${BACKEND_PORT:-5080}:8080"
         restart: unless-stopped
