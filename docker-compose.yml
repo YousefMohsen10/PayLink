@@ -126,6 +126,7 @@ services:
             ASPNETCORE_ENVIRONMENT: Development
             ASPNETCORE_HTTP_PORTS: 5101
             ELECTROCO_V2_HMAC_SECRET: ${ELECTROCO_V2_HMAC_SECRET:?Set ELECTROCO_V2_HMAC_SECRET in .env}
+            ELECTROCO_ALLOW_REPEAT_PAYMENTS: ${ELECTROCO_ALLOW_REPEAT_PAYMENTS:-false}
         ports:
             - "${ELECTROCO_PORT:-5101}:5101"
         restart: unless-stopped

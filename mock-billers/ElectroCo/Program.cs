@@ -14,8 +14,40 @@ var faultLock = new object();
 var faultMode = "none";
 var delaySeconds = 0;
 var faultOperation = "all";
+var allowRepeatPayments = string.Equals(Environment.GetEnvironmentVariable("ELECTROCO_ALLOW_REPEAT_PAYMENTS"), "true", StringComparison.OrdinalIgnoreCase);
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "ElectroCo" }));
+
+// PayLink's configured adapter contract. Native mock routes remain available for provider checks.
+app.MapPost("/api/v1/inquiries", (AdapterInquiryRequest request) =>
+{
+    var rawMeter = request.Inputs.GetValueOrDefault("meterNumber") ?? string.Empty;
+    var meter = rawMeter.StartsWith("MTR-", StringComparison.OrdinalIgnoreCase) ? rawMeter : $"MTR-{rawMeter}";
+    return bills.TryGetValue(meter, out var bill)
+        ? Results.Ok(new { amount = bill.Amount, currency = bill.Currency, customerName = bill.CustomerName, reference = bill.BillReference })
+        : Results.NotFound(new { code = "METER_NOT_FOUND", message = "The meter number was not found." });
+});
+
+app.MapPost("/api/v1/payments", (AdapterPaymentRequest request) =>
+{
+    var rawMeter = request.Inputs.GetValueOrDefault("meterNumber") ?? string.Empty;
+    var meter = rawMeter.StartsWith("MTR-", StringComparison.OrdinalIgnoreCase) ? rawMeter : $"MTR-{rawMeter}";
+    lock (paymentLock)
+    {
+        if (payments.TryGetValue(request.PaymentReference, out var existing))
+            return Results.Ok(new { status = existing.Status, reference = existing.BillerReference, message = existing.Message });
+        if (!bills.TryGetValue(meter, out var bill))
+            return Results.NotFound(new { code = "METER_NOT_FOUND", message = "The meter number was not found." });
+        if (bill.Status == "paid" && !allowRepeatPayments)
+            return Results.UnprocessableEntity(new { code = "INVOICE_ALREADY_PAID", message = "The invoice has already been paid." });
+        if (request.Amount != bill.Amount)
+            return Results.UnprocessableEntity(new { code = "AMOUNT_MISMATCH", message = "The amount does not match the invoice." });
+        var payment = new Payment(request.PaymentReference, $"ECO-PAY-{Guid.NewGuid():N}", "completed", "Payment completed.", bill.Amount, meter, DateTimeOffset.UtcNow);
+        payments.TryAdd(request.PaymentReference, payment);
+        if (!allowRepeatPayments) bills[meter] = bill with { Status = "paid" };
+        return Results.Ok(new { status = payment.Status, reference = payment.BillerReference, message = payment.Message });
+    }
+});
 
 const string v2SignatureHeader = "X-ElectroCo-Signature";
 var v2Payments = new ConcurrentDictionary<string, Payment>(StringComparer.Ordinal);
@@ -93,7 +125,7 @@ app.MapPost("/v2/payments", async (HttpRequest httpRequest, CancellationToken ca
         if (!string.Equals(request.CurrencyCode, bill.Currency, StringComparison.OrdinalIgnoreCase) ||
             request.AmountPiasters != decimal.ToInt64(bill.Amount * 100m))
             return Results.UnprocessableEntity(new { errorCode = "AMOUNT_MISMATCH", errorMessage = "The amount in piasters or currency code does not match the invoice." });
-        if (bill.Status == "paid")
+    if (bill.Status == "paid" && !allowRepeatPayments)
             return Results.UnprocessableEntity(new { errorCode = "INVOICE_ALREADY_PAID", errorMessage = "The invoice has already been paid." });
 
         var payment = new Payment(
@@ -185,7 +217,8 @@ app.MapPost("/v1/payments", async (PaymentRequest request, CancellationToken can
 
         var payment = new Payment(request.PaymentReference, $"ECO-PAY-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", "completed", "Payment completed.", bill.Amount, bill.MeterNumber, DateTimeOffset.UtcNow);
         var saved = payments.GetOrAdd(request.PaymentReference, payment);
-        bills[request.MeterNumber] = bill with { Status = "paid" };
+        if (!allowRepeatPayments)
+            bills[request.MeterNumber] = bill with { Status = "paid" };
         return Results.Ok(saved);
     }
 });
@@ -288,6 +321,8 @@ record PaymentRequest(string PaymentReference, string MeterNumber, string BillRe
 record Payment(string PaymentReference, string BillerReference, string Status, string Message, decimal Amount, string MeterNumber, DateTimeOffset CreatedAt);
 record ErrorResponse(string Code, string Message);
 record FaultRequest(string Mode, int? DelaySeconds, string Operation = "all");
+record AdapterInquiryRequest(string ServiceCode, Dictionary<string, string> Inputs);
+record AdapterPaymentRequest(string PaymentReference, string ServiceCode, decimal Amount, Dictionary<string, string> Inputs);
 class BillerUnavailableException(string operation) : Exception($"ElectroCo is unavailable during {operation}.");
 
 record V2PaymentRequest(string ClientPaymentId, string MeterId, string InvoiceId, long AmountPiasters, string CurrencyCode);

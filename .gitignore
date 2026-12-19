@@ -25,6 +25,12 @@ Thumbs.db
 # Local deployment snapshots
 deploy/.deployment-state.json
 
+# Load-test outputs and credentials
+/artifacts/load-test/
+/scripts/load/tokens.json
+/tokens-slice*.json
+/tokens.json
+
 # Python
 **/__pycache__/
 *.py[cod]

@@ -63,6 +63,10 @@ Mock biller integration tests:
 python mock-billers/tests/integration_tests.py
 ```
 
+## Load and outage checks
+
+The k6 load and biller outage scripts, account provisioning instructions, and current measured results are in the [load testing guide](docs/load-testing.md) and [2026-12-19 results](docs/load-test-results-2026-12-19.md). The latest run exposed that the local stack does not yet meet the 100 TPS / 250 ms performance target.
+
 ## Local deployment and rollback
 
 Pushes to `main` or the repository default branch (`develop`) deploy the full Compose stack with the same script a team can run on a laptop. The full runbook is in [Local deployment and rollback](docs/local-deployment.md).
