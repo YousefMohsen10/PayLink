@@ -60,8 +60,10 @@
   | HC-8 | Biller onboarding/v2 changes remain isolated to BillerIntegration and configuration. | Zeyad |
 
 - [ ] **SA-08 — Load and outage tests**
+  - Status: IN PROGRESS
   - Deliver a k6/NBomber test sustaining at least 100 TPS for 60 seconds and fault-injection coverage for biller outage resilience.
   - **Done when:** Results record achieved TPS, p95 latency, and 5xx/error rate; AquaCo and TopUpNet remain usable during an ElectroCo outage.
+  - **Evidence:** k6 scripts and account provisioning are implemented. Outage assertions passed; the 2026-12-19 load run completed at 77.41 TPS with p95 7,910 ms and 0.13% HTTP failures, below the 100-TPS / 250-ms targets. See [`load-test-results-2026-12-19.md`](../load-test-results-2026-12-19.md); SA-08 remains open for a passing performance rerun.
 
 - [ ] **SA-09 — Observer dossier, ADR, and prompt log**
   - Complete the five-part Observer dossier, expand ADR-003 with explicit options/trade-offs, and add at least 2 Phase 2 prompt-log entries.

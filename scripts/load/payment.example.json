@@ -1,0 +1,8 @@
+{
+  "billerCode": "ELECTROCO",
+  "serviceCode": "ELEC-BILL",
+  "billAmount": 250,
+  "inputs": {
+    "meterNumber": "100045"
+  }
+}
