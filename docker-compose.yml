@@ -61,8 +61,11 @@ services:
             ConnectionStrings__PayLink: Server=db,1433;Database=PayLink;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True
             RabbitMq__Uri: amqp://${RABBITMQ_USER:-paylink}:${RABBITMQ_PASSWORD:-paylink}@rabbitmq:5672/${RABBITMQ_VHOST:-paylink}
             BillerIntegration__Adapters__ElectroCoBaseUrl: http://electroco:5101
+            BillerIntegration__Adapters__ElectroCoVersion: ${ELECTROCO_API_VERSION:-v1}
+            BillerIntegration__Adapters__ElectroCoV2SigningSecret: ${ELECTROCO_V2_HMAC_SECRET:?Set ELECTROCO_V2_HMAC_SECRET in .env}
             BillerIntegration__Adapters__AquaCoBaseUrl: http://aquaco:5102
             BillerIntegration__Adapters__TopUpNetBaseUrl: http://topupnet:5103
+            BillerIntegration__TopUpNet__SigningSecret: ${TOPUPNET_CALLBACK_SECRET:?Set TOPUPNET_CALLBACK_SECRET in .env}
         depends_on:
             db:
                 condition: service_healthy

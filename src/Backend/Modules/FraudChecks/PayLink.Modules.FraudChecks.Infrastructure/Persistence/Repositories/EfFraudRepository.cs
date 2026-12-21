@@ -78,6 +78,7 @@ public sealed class EfFraudRepository(FraudChecksDbContext dbContext) : IFraudRe
         CancellationToken cancellationToken = default)
     {
         var sum = await dbContext.FraudPaymentAttempts
+            .AsNoTracking()
             .Where(a => a.AccountId == accountId
                         && a.Status == FraudAttemptStatus.Active
                         && a.AttemptedAtUtc >= cairoDayStartUtc
@@ -94,6 +95,7 @@ public sealed class EfFraudRepository(FraudChecksDbContext dbContext) : IFraudRe
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken = default) =>
         dbContext.FraudPaymentAttempts
+            .AsNoTracking()
             .CountAsync(
                 a => a.AccountId == accountId
                      && a.AttemptedAtUtc >= windowStartUtc
