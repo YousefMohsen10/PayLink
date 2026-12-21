@@ -44,9 +44,11 @@
   - **Done when:** Deployment failure is visible in CI and the rollback command/procedure is documented.
   - **Evidence:** `.github/workflows/ci.yml` adds the `Deploy full stack locally` job for `main` and the repository default branch (`develop`) (with optional persistent self-hosted runner via the `LOCAL_DEPLOY_RUNNER` repository variable), runs `deploy/deploy-local.ps1`, and verifies all ten services, `/api/health`, the website root, and the site `/api` proxy. `deploy/watch-and-deploy.sh` and `deploy/install-local-watcher.sh` provide an automatic local watcher service for team laptops. `docs/local-deployment.md` and `README.md` document the deploy, health-check, watcher, and rollback commands and behavior.
 
-- [ ] **SA-07 — Hard Case integration tests**
+- [x] **SA-07 — Hard Case integration tests**
+  - Status: DONE
   - Add deterministic end-to-end tests in `tests/IntegrationTests/`; coordinate with Mohab, Zeyad, and Youssef for feature behavior and fault toggles.
   - **Done when:** Each case asserts the required final state and side effects, and all eight cases pass in CI.
+  - **Evidence:** All 8 Hard Cases pass in `tests/IntegrationTests/` (`IdempotencyHardCaseTests.cs` for HC-1, `HardCase5NotificationTests.cs` for HC-5, and `AllHardCasesIntegrationTests.cs` for HC-2, HC-3, HC-4, HC-6, HC-7, and HC-8; 12/12 passing in Release).
 
   | Case | Scenario to verify | Implementation coordination |
   |---|---|---|
