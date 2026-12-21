@@ -16,6 +16,7 @@ public sealed class EfFeeRuleRepository(
     {
         var normalized = billerCode.Trim().ToUpperInvariant();
         var candidates = await dbContext.FeeRules
+            .AsNoTracking()
             .Include(rule => rule.Tiers)
             .Where(rule => rule.BillerCode == normalized && rule.IsActive)
             .OrderByDescending(rule => rule.EffectiveFromUtc)
@@ -51,6 +52,7 @@ public sealed class EfFeeRuleRepository(
     {
         var normalized = billerCode.Trim().ToUpperInvariant();
         var candidates = await dbContext.Promotions
+            .AsNoTracking()
             .Where(promo => promo.BillerCode == normalized && promo.IsActive)
             .OrderByDescending(promo => promo.StartsAtUtc)
             .ToListAsync(cancellationToken);
@@ -61,6 +63,7 @@ public sealed class EfFeeRuleRepository(
     public async Task<IReadOnlyList<Promotion>> GetAllPromotionsAsync(CancellationToken cancellationToken = default)
     {
         return await dbContext.Promotions
+            .AsNoTracking()
             .OrderByDescending(promo => promo.StartsAtUtc)
             .ToListAsync(cancellationToken);
     }

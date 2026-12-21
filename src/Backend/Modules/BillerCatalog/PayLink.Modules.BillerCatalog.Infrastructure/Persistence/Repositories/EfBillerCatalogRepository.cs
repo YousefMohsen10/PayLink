@@ -8,11 +8,14 @@ public sealed class EfBillerCatalogRepository(BillerCatalogDbContext dbContext) 
 {
     public Task<BillerService?> GetServiceAsync(string billerCode, string serviceCode, bool activeOnly, CancellationToken cancellationToken = default)
     {
+        var normalizedBiller = billerCode.Trim().ToUpperInvariant();
+        var normalizedService = serviceCode.Trim().ToUpperInvariant();
         var query = dbContext.BillerServices
+            .AsNoTracking()
             .Include(service => service.Biller)
             .Include(service => service.RequiredFields)
-            .Where(service => service.Biller.BillerCode == billerCode.Trim().ToUpper()
-                && service.ServiceCode == serviceCode.Trim().ToUpper());
+            .Where(service => service.Biller.BillerCode == normalizedBiller
+                && service.ServiceCode == normalizedService);
 
         if (activeOnly)
         {
@@ -24,7 +27,7 @@ public sealed class EfBillerCatalogRepository(BillerCatalogDbContext dbContext) 
 
     public async Task<IReadOnlyList<Biller>> GetBillersAsync(bool activeOnly, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Billers.Include(biller => biller.Services).AsQueryable();
+        var query = dbContext.Billers.AsNoTracking().Include(biller => biller.Services).AsQueryable();
         if (activeOnly)
         {
             query = query.Where(biller => biller.Status == BillerStatus.Active);
@@ -35,10 +38,12 @@ public sealed class EfBillerCatalogRepository(BillerCatalogDbContext dbContext) 
 
     public async Task<IReadOnlyList<BillerService>> GetServicesAsync(string billerCode, bool activeOnly, CancellationToken cancellationToken = default)
     {
+        var normalizedBiller = billerCode.Trim().ToUpperInvariant();
         var query = dbContext.BillerServices
+            .AsNoTracking()
             .Include(service => service.Biller)
             .Include(service => service.RequiredFields)
-            .Where(service => service.Biller.BillerCode == billerCode.Trim().ToUpper());
+            .Where(service => service.Biller.BillerCode == normalizedBiller);
         if (activeOnly)
         {
             query = query.Where(service => service.Status == BillerServiceStatus.Active && service.Biller.Status == BillerStatus.Active);

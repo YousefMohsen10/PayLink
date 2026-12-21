@@ -44,17 +44,38 @@ public static class ServiceCollectionExtensions
         var timeout = TimeSpan.FromSeconds(adapterOptions.TimeoutSeconds > 0 ? adapterOptions.TimeoutSeconds : 10);
         if (string.Equals(adapterOptions.ElectroCoVersion, "v2", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddScoped<IBillerAdapter>(_ => new ElectroCoV2Adapter(new HttpClient { BaseAddress = new Uri(adapterOptions.ElectroCoBaseUrl), Timeout = timeout }, adapterOptions.ElectroCoV2SigningSecret));
+            var electroV2Client = CreatePooledHttpClient(adapterOptions.ElectroCoBaseUrl, timeout);
+            services.AddSingleton<IBillerAdapter>(new ElectroCoV2Adapter(electroV2Client, adapterOptions.ElectroCoV2SigningSecret));
         }
         else
         {
-            services.AddScoped<IBillerAdapter>(_ => new ElectroCoAdapter(new HttpClient { BaseAddress = new Uri(adapterOptions.ElectroCoBaseUrl), Timeout = timeout }));
+            var electroClient = CreatePooledHttpClient(adapterOptions.ElectroCoBaseUrl, timeout);
+            services.AddSingleton<IBillerAdapter>(new ElectroCoAdapter(electroClient));
         }
-        services.AddScoped<IBillerAdapter>(_ => new AquaCoAdapter(new HttpClient { BaseAddress = new Uri(adapterOptions.AquaCoBaseUrl), Timeout = timeout }));
-        services.AddScoped<IBillerAdapter>(_ => new TopUpNetAdapter(new HttpClient { BaseAddress = new Uri(adapterOptions.TopUpNetBaseUrl), Timeout = timeout }));
+
+        var aquaClient = CreatePooledHttpClient(adapterOptions.AquaCoBaseUrl, timeout);
+        var topUpClient = CreatePooledHttpClient(adapterOptions.TopUpNetBaseUrl, timeout);
+        services.AddSingleton<IBillerAdapter>(new AquaCoAdapter(aquaClient));
+        services.AddSingleton<IBillerAdapter>(new TopUpNetAdapter(topUpClient));
         services.AddScoped<IBillerGateway, BillerGatewayService>();
         services.AddScoped<BillerRetryService>();
         services.AddScoped<TopUpNetCallbackService>();
         return services;
+    }
+
+    private static HttpClient CreatePooledHttpClient(string baseUrl, TimeSpan timeout)
+    {
+        var handler = new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(1),
+            MaxConnectionsPerServer = 64
+        };
+
+        return new HttpClient(handler, disposeHandler: true)
+        {
+            BaseAddress = new Uri(baseUrl),
+            Timeout = timeout
+        };
     }
 }
